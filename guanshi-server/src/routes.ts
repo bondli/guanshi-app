@@ -5,6 +5,7 @@ import { decryptSecret, keyFingerprint, publicKeyPem } from './crypto'
 import {
   addMessage,
   addMemory,
+  clearDutyTimers,
   clearMessages,
   createCollection,
   createDuty,
@@ -20,8 +21,10 @@ import {
   listFamily,
   listMemories,
   listMessages,
+  listPushTokens,
   markMessagesRead,
   registerPushToken,
+  removePushToken,
   saveEvent,
   unreadCount,
   updateCollection,
@@ -31,6 +34,7 @@ import {
 import { handleEvent, sendBriefing, sendReview } from './services'
 import { calendarFestivals } from './holidays'
 import { armByTimeLabel } from './reminders'
+import { sendHuaweiPush } from './huawei'
 import { localDate, newId } from './util'
 import type { DutyStatus } from './types'
 
@@ -158,6 +162,11 @@ router.patch(
   '/duties/:id',
   auth,
   wrap((req, res) => {
+    const before = getDuty(req.userId, req.params.id)
+    if (!before) {
+      res.status(404).json({ error: '待办不存在' })
+      return
+    }
     const patch: Record<string, unknown> = {}
     for (const key of ['title', 'type', 'source', 'status', 'date', 'timeLabel', 'quote', 'rule']) {
       if (req.body?.[key] !== undefined) patch[key] = req.body[key]
@@ -166,6 +175,14 @@ router.patch(
     if (!duty) {
       res.status(404).json({ error: '待办不存在' })
       return
+    }
+    // 改了日期或时间要重排提醒：清掉旧定时器，再按新时间补一个
+    const scheduleChanged =
+      (patch.date !== undefined && duty.date !== before.date) ||
+      (patch.timeLabel !== undefined && duty.timeLabel !== before.timeLabel)
+    if (scheduleChanged && duty.status !== 'done' && duty.status !== 'dropped') {
+      clearDutyTimers(req.userId, duty.id)
+      armByTimeLabel(req.userId, duty)
     }
     res.json({ duty })
   }),
@@ -196,6 +213,10 @@ router.post(
     const next = new Date(Date.parse(`${duty.date}T00:00:00+08:00`) + 86400_000)
     const date = next.toISOString().slice(0, 10)
     const updated = updateDuty(req.userId, duty.id, { status: 'open', date, timeLabel: '明天' })
+    if (updated) {
+      clearDutyTimers(req.userId, updated.id)
+      armByTimeLabel(req.userId, updated)
+    }
     res.json({ duty: updated })
   }),
 )
@@ -473,15 +494,35 @@ router.patch(
 router.post(
   '/push/test',
   auth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const kind = String(req.body?.kind || 'briefing')
     if (kind === 'briefing') {
       res.json({ ok: true, ...sendBriefing(req.userId) })
-    } else if (kind === 'review') {
-      res.json({ ok: true, ...sendReview(req.userId) })
-    } else {
-      res.status(400).json({ error: '只支持 briefing / review' })
+      return
     }
+    if (kind === 'review') {
+      res.json({ ok: true, ...sendReview(req.userId) })
+      return
+    }
+    if (kind === 'huawei') {
+      // 直接打华为通道：不创建会话消息、不走 WebSocket，用来单独验证厂商推送
+      const tokens = listPushTokens(req.userId)
+      if (!tokens.length) {
+        res.status(400).json({ error: '这台设备还没上报华为推送 token' })
+        return
+      }
+      const title = String(req.body?.title || '管事推送测试')
+      const body = String(req.body?.body || '能看到这条通知，说明华为推送通道已打通。')
+      const results: { ok: boolean; code?: string; message?: string }[] = []
+      for (const token of tokens) {
+        const result = await sendHuaweiPush(token, { title, body })
+        if (result.invalidToken) removePushToken(token)
+        results.push({ ok: result.ok, code: result.code, message: result.message })
+      }
+      res.json({ ok: results.some((item) => item.ok), results })
+      return
+    }
+    res.status(400).json({ error: '只支持 briefing / review / huawei' })
   }),
 )
 

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,8 +14,9 @@ import {
   MessageBubble,
   QuickChips,
   TypingBubble,
+  VoiceOverlay,
 } from '@/src/components/chat'
-import { isSpeechSupported, ensureMicPermission, onSpeechPartial, pickImage, recognizeImage, startCloudSpeech, startSystemSpeech, stopSpeech } from '@/src/lib/native'
+import { pickImage, recognizeImage } from '@/src/lib/native'
 import { todayISO } from '@/src/lib/format'
 import { useApp } from '@/src/lib/store'
 import type { Duty } from '@/src/lib/types'
@@ -42,10 +42,9 @@ export default function ChatScreen() {
   const confirm = useApp((s) => s.confirm)
 
   const [input, setInput] = useState('')
-  const [recording, setRecording] = useState(false)
-  const [partial, setPartial] = useState('')
+  const [voiceOpen, setVoiceOpen] = useState(false)
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null)
-  const voiceStarted = useRef(false)
+  const lastVoiceParam = useRef('')
 
   const todayDuties = duties.filter((d) => d.date === todayISO() && d.status !== 'dropped')
   const dutyMap = new Map(duties.map((d) => [d.id, d]))
@@ -63,54 +62,15 @@ export default function ChatScreen() {
   }, [messages.length, chatLoading])
 
   useEffect(() => {
-    return onSpeechPartial((payload) => {
-      if (payload.text) setPartial(payload.text)
-      if (payload.final || payload.error) setRecording(false)
-      if (payload.error) showToast(payload.message || '语音识别失败')
-    })
-  }, [showToast])
-
-  const beginVoice = useCallback(async () => {
-    if (recording) {
-      stopSpeech()
-      return
-    }
-    if (!isSpeechSupported()) {
-      showToast('当前环境不支持语音识别')
-      return
-    }
-    const granted = await ensureMicPermission()
-    if (!granted) {
-      showToast('需要麦克风权限')
-      return
-    }
-    setRecording(true)
-    setPartial('')
-    try {
-      const creds = settings.iflytek
-      const text = creds.appId && creds.apiKey && creds.apiSecret
-        ? await startCloudSpeech(creds)
-        : await startSystemSpeech()
-      if (text) setInput((prev) => (prev ? `${prev} ${text}` : text))
-    } catch (error) {
-      showToast((error as Error).message || '语音识别失败')
-    } finally {
-      setRecording(false)
-      setPartial('')
-    }
-  }, [recording, settings.iflytek, showToast])
-
-  useEffect(() => {
-    if (params.voice === '1' && !voiceStarted.current) {
-      voiceStarted.current = true
-      void beginVoice()
-    }
-  }, [params.voice, beginVoice])
+    // 首页「说一句」每次带新的时间戳，回到助手页就能重新拉起语音浮层
+    if (!params.voice || params.voice === lastVoiceParam.current) return
+    lastVoiceParam.current = params.voice
+    setVoiceOpen(true)
+  }, [params.voice])
 
   const handleSend = (text?: string) => {
     const value = (text ?? input).trim()
     if (!value) return
-    if (recording) stopSpeech()
     setInput('')
     void sendChat(value)
   }
@@ -171,7 +131,7 @@ export default function ChatScreen() {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
           ref={scrollRef}
@@ -210,13 +170,20 @@ export default function ChatScreen() {
           value={input}
           onChangeText={setInput}
           onSend={() => handleSend()}
-          onMic={() => void beginVoice()}
+          onMic={() => setVoiceOpen(true)}
           onCamera={() => void handleCamera()}
-          recording={recording}
-          partial={partial}
           sending={chatLoading}
         />
       </KeyboardAvoidingView>
+      <VoiceOverlay
+        visible={voiceOpen}
+        credentials={settings.iflytek}
+        onClose={() => setVoiceOpen(false)}
+        onFinish={(text) => {
+          setVoiceOpen(false)
+          setInput((prev) => (prev ? `${prev} ${text}` : text))
+        }}
+      />
     </Screen>
   )
 }

@@ -115,7 +115,7 @@ cd guanshi-client && npm run typecheck
 - **传输加密**：`GET /api/crypto/public-key` 拿公钥，客户端 Kotlin 侧 RSA-OAEP(SHA-256) 加密敏感字段，与 Node 的 `oaepHash: 'sha256'` 对齐。
 - **消息与推送同源**：先写 `messages`，再写 `outbox`（带 `messageId`）。前台通过 WebSocket（`/api/stream`）即时下发，客户端弹本地通知；点通知按 `messageId` 回到 `/chat` 高亮同一条。免打扰只跳过投递，消息仍留在助手。
 - **节日日历**：`lunar-javascript` 本地计算公历/农历节日与 24 节气，`HolidayUtil` 提供法定休假与调休；每天一次幂等生成未来一年的节日待办与提前提醒，用户删掉的不会重建。
-- **收藏来源**：剪贴板识别 `mp.weixin.qq.com`、`v.douyin.com`、`xhslink.cn|com`，标题直接从句式里解析。详情页「打开原链接」= 把原始分享文本写回剪贴板 + 按包名拉起对应 App，让 App 自己识别口令。
+- **收藏来源**：剪贴板识别 `mp.weixin.qq.com`、`v.douyin.com`、`xhslink.cn|com`，标题直接从句式里解析。详情页「打开原链接」按来源分流：微信文章用系统浏览器打开，小红书短链还原为 noteId 后用 `xhsdiscover://item/<id>` 直达笔记，抖音等其余来源把原始分享文本写回剪贴板再拉起 App。
 
 ## 主要接口
 
@@ -130,12 +130,12 @@ cd guanshi-client && npm run typecheck
 | PATCH/DELETE | `/api/collections/:id` | 更新 / 删除 |
 | GET/POST | `/api/memories`、`/api/family` | 记忆与家人 |
 | PATCH | `/api/me/settings` | 晨报、复盘、免打扰、提醒风格 |
-| POST | `/api/push/test` | 触发一次晨报或复盘 |
+| POST | `/api/push/test` | `kind=briefing/review` 触发晨报或复盘；`kind=huawei` 直接发一条华为推送测试 |
 | WS | `/api/stream?token=` | 前台即时通道 |
 
 ## 已知限制
 
-- **厂商推送未接**：App 进程被杀后收不到提醒。`services.ts` 的 `deliver()` 里留了接入位置与说明（个推 / FCM）。
+- **厂商推送只接了华为**：小米 / OPPO / vivo 还需要按 `push_tokens.platform` 分流接入。
 - **微信没有系统分享入口**：只能「复制链接」后回到 App，由剪贴板识别兜底；抖音、小红书同理。
 - **HarmonyOS NEXT 不能安装 APK**，只能用兼容层；华为纯净模式「增强防护」也会拦截侧载安装。
 - **调休数据随依赖版本**：`lunar-javascript` 内置国务院公告数据，跨年后需升级依赖。

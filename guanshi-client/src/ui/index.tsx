@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  type KeyboardTypeOptions,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -495,7 +497,7 @@ export function Sheet({
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: p.overlay, opacity: anim }]}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
         </Animated.View>
@@ -536,7 +538,7 @@ export function Sheet({
             {children}
           </ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
@@ -556,7 +558,7 @@ export function FormInput({
   secureTextEntry?: boolean
   autoCapitalize?: 'none' | 'sentences'
   multiline?: boolean
-  keyboardType?: 'default' | 'url'
+  keyboardType?: KeyboardTypeOptions
 }) {
   const p = usePalette()
   return (

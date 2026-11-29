@@ -16,13 +16,13 @@ function ChatIcon({ color, size }: { color: string | null; size: number }) {
         <View
           style={{
             position: 'absolute',
-            top: -2,
-            right: -3,
-            width: 7,
-            height: 7,
-            borderRadius: 4,
+            top: -3,
+            right: -4,
+            width: 10,
+            height: 10,
+            borderRadius: 5,
             backgroundColor: p.brand,
-            borderWidth: 1.5,
+            borderWidth: 2,
             borderColor: p.tabbar,
           }}
         />

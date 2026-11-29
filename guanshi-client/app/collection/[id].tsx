@@ -16,6 +16,42 @@ const APP_TARGETS: Record<string, { package: string; scheme: string; name: strin
   微信: { package: 'com.tencent.mm', scheme: 'weixin://', name: '微信' },
 }
 
+interface XhsNote {
+  id: string
+  token: string
+}
+
+/** 从笔记链接里取 24 位 noteId 和 xsec_token；分享短链要先跟一次跳转才有 */
+function parseXhsNote(value: string): XhsNote | null {
+  if (!value) return null
+  const flat = value.replace(/\\\//g, '/')
+  const id = flat.match(/(?:explore|discovery\/item|item)\/([0-9a-zA-Z]{24})/)?.[1]
+  if (!id) return null
+  const token = flat.match(/[?&]xsec_token=([^&#"'\\\s]+)/)?.[1] || ''
+  return { id, token }
+}
+
+async function resolveXhsNote(url: string): Promise<XhsNote | null> {
+  const direct = parseXhsNote(url)
+  if (direct) return direct
+  if (!url) return null
+  const target = /^https?:\/\//i.test(url) ? url : `https://${url}`
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 5000)
+  try {
+    // xhslink 短链 302 到 www.xiaohongshu.com/explore/<noteId>?xsec_token=…
+    const response = await fetch(target, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36' },
+    })
+    return parseXhsNote(response.url || '') || parseXhsNote(await response.text())
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export default function CollectionDetailScreen() {
   const p = usePalette()
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -42,24 +78,54 @@ export default function CollectionDetailScreen() {
     void Linking.openURL(url).catch(() => showToast('打不开这个链接'))
   }
 
-  // 小红书/抖音/微信不认直链：把当初复制的原文写回剪贴板，再打开 App 让它自己识别
-  const openOriginal = async () => {
+  const openInBrowser = (url: string): Promise<boolean> => {
+    if (!url) return Promise.resolve(false)
+    const target = url.startsWith('http') ? url : `https://${url}`
+    return Linking.openURL(target).then(() => true).catch(() => false)
+  }
+
+  // 复制原文后按包名拉起 App；没装就退回浏览器看网页版
+  const copyAndLaunch = async () => {
     const target = APP_TARGETS[item.source]
-    if (!target || !item.clip) {
+    if (!target) {
       openUrl()
       return
     }
-    const copied = await writeClipboardText(item.clip)
-    if (!copied) {
-      openUrl()
-      return
-    }
-    // 先按包名拉起；部分机型对包可见性有限制，再用 scheme 兜底
+    const copied = item.clip ? await writeClipboardText(item.clip) : false
     let opened = await openAppByPackage(target.package)
     if (!opened) {
       opened = await Linking.openURL(target.scheme).then(() => true).catch(() => false)
     }
-    showToast(opened ? `已复制原文，去${target.name}粘贴打开` : `已复制原文，但没安装${target.name}`)
+    if (!opened) {
+      if (await openInBrowser(item.url)) return
+      showToast(copied ? `已复制原文，但没安装${target.name}` : `没安装${target.name}`)
+      return
+    }
+    showToast(copied ? `已复制原文，去${target.name}粘贴打开` : `已打开${target.name}`)
+  }
+
+  const openOriginal = async () => {
+    // 微信文章不认口令，微信 App 也定位不到具体文章，直接用系统浏览器看全文
+    if (item.source === '微信') {
+      if (await openInBrowser(item.url)) return
+      showToast('打不开这个链接')
+      return
+    }
+    // 小红书：短链还原成 noteId，用 xhsdiscover 直达具体笔记
+    if (item.source === '小红书') {
+      const note = await resolveXhsNote(item.url || item.clip || '')
+      if (note) {
+        const query = note.token
+          ? `?xsec_token=${encodeURIComponent(note.token)}&xsec_source=pc_share`
+          : ''
+        const opened = await Linking.openURL(`xhsdiscover://item/${note.id}${query}`)
+          .then(() => true)
+          .catch(() => false)
+        if (opened) return
+      }
+    }
+    // 抖音等其他来源：复制原文再拉起 App，让它自己识别
+    await copyAndLaunch()
   }
 
   const toDuty = async () => {
@@ -94,7 +160,14 @@ export default function CollectionDetailScreen() {
 
   return (
     <Screen>
-      <DetailHeader title="收藏详情" />
+      <DetailHeader
+        title="收藏详情"
+        right={
+          <Pressable onPress={onDelete} hitSlop={8} style={{ padding: 6 }}>
+            <Trash2 size={18} color={p.danger} />
+          </Pressable>
+        }
+      />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         <Card style={{ padding: 16 }}>
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -145,16 +218,12 @@ export default function CollectionDetailScreen() {
         <Button variant="outline" style={{ marginTop: 10 }} onPress={() => void toDuty()}>
           转成待办
         </Button>
-        <Button variant="ghost" style={{ marginTop: 10 }} onPress={onDelete}>
-          <Trash2 size={14} color={p.danger} />
-          <Text style={{ fontSize: 14, fontWeight: '600', color: p.danger }}>删除收藏</Text>
-        </Button>
       </ScrollView>
     </Screen>
   )
 }
 
-function DetailHeader({ title }: { title: string }) {
+function DetailHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   const p = usePalette()
   const insets = useSafeAreaInsets()
   return (
@@ -167,7 +236,8 @@ function DetailHeader({ title }: { title: string }) {
       <Pressable onPress={() => router.back()} hitSlop={8} style={{ padding: 6 }}>
         <ChevronLeft size={20} color={p.fg} />
       </Pressable>
-      <Text style={{ fontSize: 15, fontWeight: '600', color: p.fg }}>{title}</Text>
+      <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: p.fg }}>{title}</Text>
+      {right}
     </View>
   )
 }

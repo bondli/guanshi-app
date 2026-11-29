@@ -263,12 +263,13 @@ a { color: inherit; }
 
 .tab-dot {
   position: absolute;
-  top: 1px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
+  top: 0;
+  right: 4px;
+  width: 9px;
+  height: 9px;
   border-radius: 99px;
   background: var(--brand);
+  box-shadow: 0 0 0 2px var(--surface);
   display: none;
 }
 .tab-dot.on { display: block; }

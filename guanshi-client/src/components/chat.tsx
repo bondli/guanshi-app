@@ -1,5 +1,19 @@
 import React from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Animated,
+  AppState,
+  Easing,
+  Linking,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StatusBar } from 'expo-status-bar'
 import {
   CalendarCheck,
   Camera,
@@ -8,7 +22,19 @@ import {
   Mic,
   Send,
   Sparkles,
+  X,
 } from 'lucide-react-native'
+import {
+  cancelSpeech,
+  ensureMicPermission,
+  isSpeechAvailable,
+  isSpeechSupported,
+  onSpeechPartial,
+  startCloudSpeech,
+  startSystemSpeech,
+  stopSpeech,
+} from '@/src/lib/native'
+import { useApp } from '@/src/lib/store'
 import type { Duty, Message } from '@/src/lib/types'
 import { chatStamp } from '@/src/lib/format'
 import { usePalette } from '@/src/theme/tokens'
@@ -328,14 +354,344 @@ export function QuickChips({ onPick }: { onPick: (text: string) => void }) {
   )
 }
 
+/* ---------------- 语音浮层 ---------------- */
+
+function speechMessage(code?: string): string {
+  switch (code) {
+    case 'EPERM':
+      return '没有麦克风权限，请到系统设置开启'
+    case 'ENETWORK':
+      return '语音识别需要网络，请检查连接'
+    case 'ETIMEOUT':
+      return '语音识别没有响应，请再试一次'
+    case 'EAUDIO':
+      return '麦克风被占用，请稍后再试'
+    case 'ENORESULT':
+      return '没有识别到语音，再试一次'
+    case 'ESTART':
+      return '语音识别启动失败，请再试一次'
+    default:
+      return '语音识别失败，请重试或手动输入'
+  }
+}
+
+export function VoiceOverlay({
+  visible,
+  credentials,
+  onClose,
+  onFinish,
+}: {
+  visible: boolean
+  credentials: { appId: string; apiKey: string; apiSecret: string }
+  onClose: () => void
+  onFinish: (text: string) => void
+}) {
+  const showToast = useApp((s) => s.showToast)
+  const insets = useSafeAreaInsets()
+  const pulse = React.useRef(new Animated.Value(0)).current
+  const [partial, setPartial] = React.useState('')
+  const [notice, setNotice] = React.useState('')
+  // 麦克风权限被拒时停在浮层上引导授权，不直接收起
+  const [micBlocked, setMicBlocked] = React.useState(false)
+  // 结束按钮兜底时读取，避免 setTimeout 闭包拿到旧值
+  const partialRef = React.useRef('')
+  // 授权返回后重新开始录音
+  const listenRef = React.useRef<() => void>(() => {})
+  const activeRef = React.useRef(false)
+  const onCloseRef = React.useRef(onClose)
+  const onFinishRef = React.useRef(onFinish)
+  const credentialsRef = React.useRef(credentials)
+  onCloseRef.current = onClose
+  onFinishRef.current = onFinish
+  credentialsRef.current = credentials
+
+  React.useEffect(() => {
+    if (!visible) return undefined
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true, easing: Easing.out(Easing.quad) }),
+        Animated.timing(pulse, { toValue: 0, duration: 700, useNativeDriver: true, easing: Easing.in(Easing.quad) }),
+      ]),
+    )
+    loop.start()
+
+    let active = true
+    activeRef.current = true
+    let off: (() => void) | null = null
+    setPartial('')
+    setNotice('')
+    setMicBlocked(false)
+    partialRef.current = ''
+
+    const closeSoon = (message: string) => {
+      setNotice(message)
+      setTimeout(() => {
+        if (active) onCloseRef.current()
+      }, 1500)
+    }
+
+    void (async () => {
+      if (!isSpeechSupported()) {
+        if (!active) return
+        showToast('当前版本不支持语音识别，请手动输入')
+        closeSoon('设备不支持语音识别')
+        return
+      }
+
+      const listen = async () => {
+        // 先拿麦克风权限，再判断用云端还是系统识别
+        const granted = await ensureMicPermission()
+        if (!active) return
+        if (!granted) {
+          // 停在浮层上给出引导：点按钮去系统设置，授权返回后自动继续
+          setMicBlocked(true)
+          setNotice('在系统设置中允许麦克风后返回，会自动继续')
+          return
+        }
+        setMicBlocked(false)
+        setNotice('')
+        // 配置了讯飞凭证优先云端识别，否则退回系统识别
+        const cloud = credentialsRef.current
+        const hasCloud = Boolean(cloud.appId && cloud.apiKey && cloud.apiSecret)
+        if (!hasCloud && !(await isSpeechAvailable())) {
+          if (!active) return
+          showToast('系统语音识别不可用，请先配置讯飞凭证')
+          closeSoon('请先配置云端语音识别')
+          return
+        }
+        off = onSpeechPartial((payload) => {
+          if (!active || payload.error) return
+          if (payload.text) {
+            partialRef.current = payload.text
+            setPartial(payload.text)
+          }
+        })
+        try {
+          const text = hasCloud
+            ? await startCloudSpeech(cloud)
+            : await startSystemSpeech()
+          if (!active) return
+          if (!text) {
+            setNotice('没有识别到语音，再试一次')
+            setTimeout(() => {
+              if (active) onCloseRef.current()
+            }, 2000)
+            return
+          }
+          onFinishRef.current(text)
+        } catch (error) {
+          if (!active) return
+          const failure = error as { code?: string; message?: string }
+          setNotice(speechMessage(failure.code) || failure.message || '语音识别失败')
+          // 识别失败后自动收起，避免停在无反馈的画面
+          setTimeout(() => {
+            if (active) onCloseRef.current()
+          }, 2000)
+        }
+      }
+
+      listenRef.current = () => {
+        void listen()
+      }
+      await listen()
+    })()
+
+    return () => {
+      active = false
+      activeRef.current = false
+      loop.stop()
+      off?.()
+      cancelSpeech()
+    }
+  }, [pulse, showToast, visible])
+
+  // 用户去系统设置授权后返回应用，自动重新开始录音
+  React.useEffect(() => {
+    if (!visible || !micBlocked) return undefined
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return
+      void ensureMicPermission().then((ok) => {
+        if (!ok || !activeRef.current) return
+        setMicBlocked(false)
+        setNotice('')
+        listenRef.current()
+      })
+    })
+    return () => sub.remove()
+  }, [micBlocked, visible])
+
+  function finishByUser() {
+    stopSpeech()
+    // 结束语上送后给云端一点收尾时间；仍无结果就用已转写内容兜底，保证点了一定有反馈
+    setTimeout(() => {
+      if (!activeRef.current) return
+      const text = partialRef.current.trim()
+      cancelSpeech()
+      if (text) {
+        onFinishRef.current(text)
+      } else {
+        showToast('没有听到内容，请再试一次')
+        onCloseRef.current()
+      }
+    }, 1500)
+  }
+
+  if (!visible) return null
+
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] })
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.08] })
+
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {
+      cancelSpeech()
+      onCloseRef.current()
+    }}>
+      <StatusBar style="light" />
+      <View style={voiceStyles.root}>
+        <View style={voiceStyles.glow} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="取消语音"
+          onPress={() => {
+            cancelSpeech()
+            onCloseRef.current()
+          }}
+          style={[voiceStyles.cancel, { top: insets.top + 12 }]}
+        >
+          <X size={18} color="rgba(255,255,255,0.7)" />
+        </Pressable>
+
+        <View style={voiceStyles.center}>
+          <View style={voiceStyles.orbWrap}>
+            <Animated.View style={[voiceStyles.orbRing, { transform: [{ scale }], opacity }]} />
+            <View style={voiceStyles.orb}>
+              <Mic size={30} color="#c9522a" strokeWidth={1.8} />
+            </View>
+          </View>
+          <Text style={voiceStyles.title}>
+            {micBlocked ? '需要麦克风权限' : partial ? '已听到' : '正在聆听…'}
+          </Text>
+          {partial ? (
+            <Text style={voiceStyles.partial} numberOfLines={3}>
+              {partial}
+            </Text>
+          ) : micBlocked ? null : (
+            <Text style={voiceStyles.hint}>说一句，比如「提醒我明天买花」</Text>
+          )}
+          {notice ? <Text style={voiceStyles.notice}>{notice}</Text> : null}
+          {micBlocked ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void Linking.openSettings()}
+              style={({ pressed }) => [voiceStyles.permBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={voiceStyles.permBtnText}>去系统设置开启</Text>
+            </Pressable>
+          ) : null}
+          {micBlocked ? null : (
+            <View style={voiceStyles.wave}>
+              {[14, 26, 38, 22, 44, 30, 18].map((height, index) => (
+                <View key={index} style={[voiceStyles.waveBar, { height }]} />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={finishByUser}
+          style={({ pressed }) => [voiceStyles.footer, { bottom: insets.bottom + 30 }, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={voiceStyles.footerText}>点击结束 · 转写后可编辑</Text>
+        </Pressable>
+      </View>
+    </Modal>
+  )
+}
+
+const voiceStyles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: 'rgba(16,15,12,0.96)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glow: {
+    position: 'absolute',
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(201,82,42,0.14)',
+  },
+  cancel: {
+    position: 'absolute',
+    right: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  center: { alignItems: 'center' },
+  orbWrap: { width: 150, height: 150, alignItems: 'center', justifyContent: 'center' },
+  orbRing: {
+    position: 'absolute',
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(201,82,42,0.32)',
+  },
+  orb: {
+    width: 94,
+    height: 94,
+    borderRadius: 47,
+    backgroundColor: '#2a1b15',
+    borderWidth: 1,
+    borderColor: 'rgba(201,82,42,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { marginTop: 18, fontSize: 20, color: '#f6f1e4', fontWeight: '600' },
+  hint: { marginTop: 8, fontSize: 12, color: 'rgba(255,255,255,0.45)' },
+  partial: {
+    marginTop: 10,
+    marginHorizontal: 35,
+    fontSize: 15,
+    lineHeight: 23,
+    textAlign: 'center',
+    color: '#f6f1e4',
+  },
+  notice: { marginTop: 10, fontSize: 11.5, color: '#f0b44c', textAlign: 'center' },
+  permBtn: {
+    marginTop: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: '#c9522a',
+  },
+  permBtnText: { fontSize: 12.5, fontWeight: '600', color: '#fffcf8' },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 22, height: 46 },
+  waveBar: { width: 4, borderRadius: 2, backgroundColor: 'rgba(201,82,42,0.65)' },
+  footer: {
+    position: 'absolute',
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  footerText: { fontSize: 11, letterSpacing: 0.4, color: 'rgba(255,255,255,0.55)' },
+})
+
 export function Composer({
   value,
   onChangeText,
   onSend,
   onMic,
   onCamera,
-  recording,
-  partial,
   sending,
 }: {
   value: string
@@ -343,18 +699,11 @@ export function Composer({
   onSend: () => void
   onMic: () => void
   onCamera: () => void
-  recording: boolean
-  partial: string
   sending: boolean
 }) {
   const p = usePalette()
   return (
     <View style={{ backgroundColor: p.bg }}>
-      {recording ? (
-        <View style={{ alignItems: 'center', paddingTop: 6 }}>
-          <Badge tone="brand">正在聆听… {partial ? `「${partial}」` : ''}</Badge>
-        </View>
-      ) : null}
       <View
         style={{
           flexDirection: 'row',
@@ -368,13 +717,12 @@ export function Composer({
         }}
       >
         <Pressable onPress={onMic} hitSlop={6} style={{ padding: 6 }}>
-          <Mic size={20} color={recording ? p.brand : p.muted} />
+          <Mic size={20} color={p.brand} />
         </Pressable>
         <TextInput
-          value={recording && partial ? partial : value}
+          value={value}
           onChangeText={onChangeText}
-          editable={!recording}
-          placeholder={recording ? '正在听…' : '说一句，比如「提醒我明天买花」'}
+          placeholder="说一句，比如「提醒我明天买花」"
           placeholderTextColor={p.muted2}
           style={{
             flex: 1,
@@ -395,7 +743,7 @@ export function Composer({
         </Pressable>
         <Pressable
           onPress={onSend}
-          disabled={sending || (!value.trim() && !partial)}
+          disabled={sending || !value.trim()}
           style={{
             width: 34,
             height: 34,
@@ -403,7 +751,7 @@ export function Composer({
             backgroundColor: p.brand,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: sending || (!value.trim() && !partial) ? 0.45 : 1,
+            opacity: sending || !value.trim() ? 0.45 : 1,
           }}
         >
           <Send size={15} color={p.onBrand} />

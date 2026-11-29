@@ -118,6 +118,10 @@ interface AppState {
   dropDuty: (id: string) => Promise<void>
   purgeDuty: (id: string) => Promise<void>
   snoozeDuty: (id: string) => Promise<void>
+  updateDuty: (
+    id: string,
+    patch: Partial<Pick<Duty, 'title' | 'date' | 'timeLabel' | 'sort'>>,
+  ) => Promise<void>
   addDuty: (input: Partial<Duty> & { title: string }) => Promise<Duty | null>
   sendChat: (text: string) => Promise<void>
   clearChat: () => Promise<void>
@@ -527,6 +531,23 @@ export const useApp = create<AppState>()((set, get) => ({
       // 本地已顺延
     }
     get().showToast('顺延到明天')
+  },
+
+  updateDuty: async (id, patch) => {
+    const duty = get().duties.find((d) => d.id === id)
+    if (!duty) return
+    set({
+      duties: get().duties.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d)),
+    })
+    try {
+      const result = await api.patchDuty(id, patch)
+      set({ duties: get().duties.map((d) => (d.id === id ? result.duty : d)) })
+      set({ stats: computeStats(get().duties, get().collections, get().stats) })
+      get().showToast('已更新')
+    } catch {
+      set({ duties: get().duties.map((d) => (d.id === id ? duty : d)), online: false })
+      get().showToast('离线状态，修改未保存')
+    }
   },
 
   addDuty: async (input) => {

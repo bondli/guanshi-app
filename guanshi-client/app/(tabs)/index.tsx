@@ -138,7 +138,7 @@ export default function TodayScreen() {
     router.push('/chat')
   }
 
-  const onQuickVoice = () => router.push('/chat?voice=1')
+  const onQuickVoice = () => router.push(`/chat?voice=${Date.now()}`)
   const onQuickShot = () => void ingestScreenshot()
   const onReview = () => setReviewOpen(true)
 

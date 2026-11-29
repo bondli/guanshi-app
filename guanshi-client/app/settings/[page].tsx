@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import {
+  KeyboardAvoidingView,
   Linking,
   Pressable,
   ScrollView,
@@ -77,21 +78,23 @@ export default function SettingsPage() {
         </Pressable>
         <Text style={{ fontSize: 15, fontWeight: '600', color: p.fg }}>{title}</Text>
       </View>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
-      >
-        {page === 'notify' ? <NotifyPage /> : null}
-        {page === 'family' ? <FamilyPage /> : null}
-        {page === 'memories' ? <MemoriesPage /> : null}
-        {page === 'model' ? <ModelPage /> : null}
-        {page === 'voice' ? <VoicePage /> : null}
-        {page === 'theme' ? <ThemePage /> : null}
-        {page === 'privacy' ? <PrivacyPage /> : null}
-        {page === 'keepalive' ? <KeepAlivePage /> : null}
-        {!TITLES[page] ? <Empty title="页面不存在" desc="返回上一页看看吧。" /> : null}
-      </ScrollView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
+        >
+          {page === 'notify' ? <NotifyPage /> : null}
+          {page === 'family' ? <FamilyPage /> : null}
+          {page === 'memories' ? <MemoriesPage /> : null}
+          {page === 'model' ? <ModelPage /> : null}
+          {page === 'voice' ? <VoicePage /> : null}
+          {page === 'theme' ? <ThemePage /> : null}
+          {page === 'privacy' ? <PrivacyPage /> : null}
+          {page === 'keepalive' ? <KeepAlivePage /> : null}
+          {!TITLES[page] ? <Empty title="页面不存在" desc="返回上一页看看吧。" /> : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   )
 }

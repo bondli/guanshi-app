@@ -155,11 +155,22 @@ export function updateDuty(
   const ts = now()
   const doneAt =
     patch.status === 'done' ? (patch.doneAt ?? ts) : patch.status ? null : current.doneAt ?? null
+  const scheduleChanged =
+    (patch.date !== undefined && patch.date !== current.date) ||
+    (patch.timeLabel !== undefined && patch.timeLabel !== current.timeLabel)
   const history = patch.history
     ? patch.history
     : patch.status && patch.status !== current.status
       ? [...current.history, { t: `今天 ${localTime(ts)}`, s: statusLabel(patch.status) }].slice(-20)
-      : current.history
+      : scheduleChanged
+        ? [
+            ...current.history,
+            {
+              t: `今天 ${localTime(ts)}`,
+              s: `修改提醒：${patch.timeLabel ?? current.timeLabel}（${patch.date ?? current.date}）`,
+            },
+          ].slice(-20)
+        : current.history
   db.prepare(`
     UPDATE duties SET title=?, type=?, source=?, status=?, confidence=?, date=?, time_label=?, sort=?, origin=?, quote=?, rule=?, history=?, updated_at=?, last_notified_at=?, done_at=?
     WHERE user_id=? AND id=?
@@ -191,6 +202,11 @@ export function deleteDuty(userId: string, id: string): boolean {
   if (result.changes === 0) return false
   db.prepare('DELETE FROM timers WHERE user_id = ? AND duty_id = ? AND fired = 0').run(userId, id)
   return true
+}
+
+/** 改提醒时间前清掉旧定时器，避免旧时间仍然响 */
+export function clearDutyTimers(userId: string, dutyId: string): void {
+  db.prepare('DELETE FROM timers WHERE user_id = ? AND duty_id = ? AND fired = 0').run(userId, dutyId)
 }
 
 function statusLabel(status: DutyStatus): string {
