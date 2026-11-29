@@ -470,7 +470,9 @@ router.post(
       res.status(400).json({ error: '缺少 token' })
       return
     }
-    registerPushToken(req.userId, token, String(req.body?.platform || 'android'))
+    const platform = String(req.body?.platform || 'android')
+    registerPushToken(req.userId, token, platform)
+    console.log(`[push] ${req.userId} 上报 token ${token.slice(0, 8)}… (${platform})`)
     res.json({ ok: true })
   }),
 )
@@ -513,11 +515,25 @@ router.post(
       }
       const title = String(req.body?.title || '管事推送测试')
       const body = String(req.body?.body || '能看到这条通知，说明华为推送通道已打通。')
-      const results: { ok: boolean; code?: string; message?: string }[] = []
+      // test=true 走华为测试消息，豁免资讯营销类每日 2 条的频控
+      const test = req.body?.test === true
+      const results: {
+        ok: boolean
+        token: string
+        requestId?: string
+        code?: string
+        message?: string
+      }[] = []
       for (const token of tokens) {
-        const result = await sendHuaweiPush(token, { title, body })
+        const result = await sendHuaweiPush(token, { title, body, test })
         if (result.invalidToken) removePushToken(token)
-        results.push({ ok: result.ok, code: result.code, message: result.message })
+        results.push({
+          ok: result.ok,
+          token: `${token.slice(0, 8)}…`,
+          requestId: result.requestId,
+          code: result.code,
+          message: result.message,
+        })
       }
       res.json({ ok: results.some((item) => item.ok), results })
       return

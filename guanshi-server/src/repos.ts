@@ -470,10 +470,14 @@ export function markOutboxDelivered(ids: number[]): void {
   tx(ids)
 }
 
+/** created_at 每次上报都会刷新，可当作 token 的最后上报时间 */
 export function registerPushToken(userId: string, token: string, platform = 'android'): void {
   db.prepare(`
     INSERT INTO push_tokens (id,user_id,token,platform,created_at) VALUES (?,?,?,?,?)
-    ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id
+    ON CONFLICT(token) DO UPDATE SET
+      user_id = excluded.user_id,
+      platform = excluded.platform,
+      created_at = excluded.created_at
   `).run(newId('p'), userId, token, platform, now())
 }
 

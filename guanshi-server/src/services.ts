@@ -48,6 +48,9 @@ async function deliver(userId: string, title: string, body: string, data: Record
     const result = await sendHuaweiPush(token, { title, body, messageId })
     if (result.ok) {
       delivered = true
+      console.log(
+        `[push] ${userId} token ${token.slice(0, 8)}… 已受理${result.requestId ? ` req=${result.requestId}` : ''}`,
+      )
       continue
     }
     if (result.invalidToken) {

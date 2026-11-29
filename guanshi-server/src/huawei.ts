@@ -55,6 +55,8 @@ export interface HuaweiMessage {
   body: string
   /** 点通知后回到的消息 id */
   messageId?: string
+  /** 测试消息：豁免资讯营销类每日 2 条的频控 */
+  test?: boolean
 }
 
 export interface HuaweiSendResult {
@@ -63,6 +65,8 @@ export interface HuaweiSendResult {
   invalidToken: boolean
   code?: string
   message?: string
+  /** 华为侧的请求 id，排查未展示时可以用它找华为支持 */
+  requestId?: string
 }
 
 function clickIntent(messageId?: string): string {
@@ -85,7 +89,7 @@ function buildPayload(pushToken: string, message: HuaweiMessage): Record<string,
   // 自分类权益通过后 category=WORK 才是「锁屏+铃声+振动」，未通过时带上也会被归为资讯营销
   if (config.huawei.category) android.category = config.huawei.category
   // 调测阶段用测试消息，豁免每日单设备 2 条的资讯营销频控
-  if (config.huawei.testMessage) android.target_user_type = 1
+  if (config.huawei.testMessage || message.test) android.target_user_type = 1
 
   return {
     validate_only: false,
@@ -116,8 +120,14 @@ export async function sendHuaweiPush(pushToken: string, message: HuaweiMessage):
         body: payload,
         signal: AbortSignal.timeout(10_000),
       })
-      const json = (await response.json().catch(() => ({}))) as { code?: string; msg?: string }
-      if (json.code === '80000000') return { ok: true, invalidToken: false }
+      const json = (await response.json().catch(() => ({}))) as {
+        code?: string
+        msg?: string
+        request_id?: string
+      }
+      if (json.code === '80000000') {
+        return { ok: true, invalidToken: false, requestId: json.request_id }
+      }
       last = {
         ok: false,
         invalidToken: json.code === '80300007',
