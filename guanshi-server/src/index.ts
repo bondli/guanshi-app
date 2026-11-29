@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import { config } from './config'
 import { closeDb } from './db'
+import { huaweiConfigured } from './huawei'
 import router from './routes'
 import { flushPendingToUser, startScheduler, stopScheduler } from './services'
 import { attachStream, stopStream } from './stream'
@@ -28,6 +29,11 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`[guanshi] http://localhost:${config.port}  (${config.timezone})`)
   console.log(`[guanshi] 配置文件 ${config.configPath}`)
   console.log(`[guanshi] 数据目录 ${config.dataDir}`)
+  console.log(
+    huaweiConfigured()
+      ? `[guanshi] 华为推送已配置${config.huawei.category ? ` · category=${config.huawei.category}` : ''}${config.huawei.testMessage ? ' · 测试消息' : ''}`
+      : '[guanshi] 华为推送未配置：请在配置文件里补 huawei.clientId / clientSecret 后重启',
+  )
   console.log('[guanshi] 模型 Key 由客户端随请求上送（RSA-OAEP 加密），服务端不保存')
   attachStream(server, flushPendingToUser)
   startScheduler()
