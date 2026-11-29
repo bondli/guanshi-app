@@ -36,6 +36,7 @@ export default function ChatScreen() {
   const toggleDuty = useApp((s) => s.toggleDuty)
   const snoozeDuty = useApp((s) => s.snoozeDuty)
   const markRead = useApp((s) => s.markRead)
+  const refresh = useApp((s) => s.refresh)
   const setHighlight = useApp((s) => s.setHighlight)
   const clearChat = useApp((s) => s.clearChat)
   const showToast = useApp((s) => s.showToast)
@@ -52,9 +53,10 @@ export default function ChatScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      markRead()
       if (params.messageId) setHighlight(String(params.messageId))
-    }, [markRead, params.messageId, setHighlight]),
+      // 没有 WebSocket 后，进入助手时主动拉一次，补上离线期间的新消息
+      void refresh().then(() => markRead())
+    }, [markRead, params.messageId, refresh, setHighlight]),
   )
 
   useEffect(() => {
