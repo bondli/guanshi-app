@@ -20,17 +20,25 @@ interface CachedToken {
 
 let cached: CachedToken | null = null
 
+/** 日志里只展示前后几位，避免把完整 push token 打出来 */
+export function maskPushToken(token: string): string {
+  if (token.length <= 12) return `${token.slice(0, 4)}…`
+  return `${token.slice(0, 8)}…${token.slice(-4)}`
+}
+
 export function huaweiConfigured(): boolean {
   return Boolean(config.huawei.clientId && config.huawei.clientSecret)
 }
 
 async function accessToken(force = false): Promise<string> {
   if (!force && cached && cached.expiresAt - 60_000 > Date.now()) return cached.value
+  console.log(`[huawei] access token ${force ? '强制刷新' : '首次获取/已过期'}，请求 OAuth`)
   const body = new URLSearchParams({
     grant_type: 'client_credentials',
     client_id: config.huawei.clientId,
     client_secret: config.huawei.clientSecret,
   })
+  const startedAt = Date.now()
   const response = await fetch(OAUTH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -44,9 +52,15 @@ async function accessToken(force = false): Promise<string> {
     error_description?: string
   }
   if (!json.access_token) {
+    console.warn(
+      `[huawei] OAuth 失败 status=${response.status} error=${json.error ?? '-'} ${json.error_description ?? ''}`.trim(),
+    )
     throw new Error(`华为鉴权失败：${json.error ?? response.status} ${json.error_description ?? ''}`.trim())
   }
   cached = { value: json.access_token, expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000 }
+  console.log(
+    `[huawei] OAuth 成功 status=${response.status} expires_in=${json.expires_in ?? 3600}s 耗时=${Date.now() - startedAt}ms`,
+  )
   return cached.value
 }
 
@@ -116,18 +130,34 @@ function buildPayload(pushToken: string, message: HuaweiMessage): Record<string,
 }
 
 export async function sendHuaweiPush(pushToken: string, message: HuaweiMessage): Promise<HuaweiSendResult> {
-  if (!huaweiConfigured()) return { ok: false, invalidToken: false, message: '未配置华为推送凭据' }
+  if (!huaweiConfigured()) {
+    console.warn('[huawei] clientId / clientSecret 未配置，跳过发送')
+    return { ok: false, invalidToken: false, message: '未配置华为推送凭据' }
+  }
+  const tokenTag = maskPushToken(pushToken)
+  const test = Boolean(config.huawei.testMessage || message.test)
+  const click = message.click ?? 'message'
+  console.log(
+    `[huawei] 准备发送 token=${tokenTag} title="${message.title}" messageId=${message.messageId ?? '-'} ` +
+      `category=${config.huawei.category || '(未设置)'} test=${test} click=${click}`,
+  )
   const payload = JSON.stringify(buildPayload(pushToken, message))
+  // 完整报文里只把 token 换成脱敏形式，方便对照华为文档排查频控/点击动作
+  console.log(`[huawei] 报文 token=${tokenTag} ${payload.replace(pushToken, tokenTag)}`)
   let last: HuaweiSendResult = { ok: false, invalidToken: false, message: '未知错误' }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) console.warn(`[huawei] token=${tokenTag} 鉴权失效，重新获取 token 后重试`)
     let auth: string
     try {
       auth = await accessToken(attempt > 0)
     } catch (error) {
+      console.error(`[huawei] token=${tokenTag} 获取 access token 失败：${(error as Error).message}`)
       return { ok: false, invalidToken: false, message: (error as Error).message }
     }
+    const startedAt = Date.now()
     try {
+      console.log(`[huawei] POST messages:send token=${tokenTag} attempt=${attempt + 1}/2`)
       const response = await fetch(`${SEND_URL}/${config.huawei.clientId}/messages:send`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json;charset=utf-8' },
@@ -139,7 +169,12 @@ export async function sendHuaweiPush(pushToken: string, message: HuaweiMessage):
         msg?: string
         request_id?: string
       }
+      console.log(
+        `[huawei] 响应 token=${tokenTag} status=${response.status} code=${json.code ?? '-'} ` +
+          `msg=${json.msg ?? '-'} requestId=${json.request_id ?? '-'} 耗时=${Date.now() - startedAt}ms`,
+      )
       if (json.code === '80000000') {
+        console.log(`[huawei] token=${tokenTag} 受理成功 requestId=${json.request_id ?? '-'}`)
         return { ok: true, invalidToken: false, requestId: json.request_id }
       }
       last = {
@@ -150,10 +185,15 @@ export async function sendHuaweiPush(pushToken: string, message: HuaweiMessage):
       }
       // 鉴权失效时强制换一次 token 再试
       if (json.code === '80200001' && attempt === 0) continue
+      console.warn(
+        `[huawei] token=${tokenTag} 受理失败 code=${last.code} msg=${last.message ?? '-'} invalidToken=${last.invalidToken}`,
+      )
       return last
     } catch (error) {
       last = { ok: false, invalidToken: false, message: (error as Error).message }
+      console.error(`[huawei] token=${tokenTag} 请求异常：${last.message}`)
     }
   }
+  console.warn(`[huawei] token=${tokenTag} 最终发送失败 code=${last.code ?? '-'} msg=${last.message ?? '-'}`)
   return last
 }

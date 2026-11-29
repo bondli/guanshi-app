@@ -437,6 +437,7 @@ export function addOutbox(
     'pending',
     now(),
   )
+  console.log(`[outbox] 新增 user=${userId} title="${title}" messageId=${messageId ?? '-'}`)
 }
 
 export function pendingOutbox(limit = 50): Row[] {

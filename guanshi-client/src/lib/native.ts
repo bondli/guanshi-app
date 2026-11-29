@@ -114,10 +114,18 @@ interface PushNative {
 /** 拿不到（模拟器没 HMS Core、没放 agconnect-services.json）时返回 null，静默跳过 */
 export async function getHuaweiPushToken(): Promise<string | null> {
   const module = mod<PushNative>('GuanshiPush')
-  if (!module) return null
+  if (!module) {
+    console.log('[push] 当前环境没有 GuanshiPush 原生模块，跳过获取华为 token')
+    return null
+  }
   try {
     const token = await module.getToken()
-    return token || null
+    if (!token) {
+      console.warn('[push] 华为 getToken 返回空')
+      return null
+    }
+    console.log(`[push] 获取华为 token 成功 ${token.slice(0, 8)}…${token.slice(-4)}`)
+    return token
   } catch (error) {
     console.warn('[push] 获取华为 token 失败', error)
     return null
@@ -387,11 +395,19 @@ export async function ensureNotificationPermission(): Promise<boolean> {
     const permission = 'android.permission.POST_NOTIFICATIONS' as Parameters<
       typeof PermissionsAndroid.request
     >[0]
-    if (Number(Platform.Version) < 33) return true
-    if (await PermissionsAndroid.check(permission)) return true
+    if (Number(Platform.Version) < 33) {
+      console.log(`[push] Android ${Platform.Version} 无需动态通知权限`)
+      return true
+    }
+    if (await PermissionsAndroid.check(permission)) {
+      console.log('[push] 通知权限已授予')
+      return true
+    }
     const result = await PermissionsAndroid.request(permission)
+    console.log(`[push] 通知权限申请结果=${result}`)
     return result === PermissionsAndroid.RESULTS.GRANTED
-  } catch {
+  } catch (error) {
+    console.warn('[push] 检查通知权限失败', error)
     return false
   }
 }

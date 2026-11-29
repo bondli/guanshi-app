@@ -18,7 +18,7 @@ import {
   updateDuty,
 } from './repos'
 import type { Duty } from './types'
-import { sendHuaweiPush } from './huawei'
+import { maskPushToken, sendHuaweiPush } from './huawei'
 import { ensureFestivalDuties } from './holidays'
 import { addDays, atLocal, localDate, localTime, now } from './util'
 
@@ -35,43 +35,77 @@ function inQuietHours(quietStart: string, quietEnd: string, time = localTime()):
  * 之后要加小米/OPPO/vivo 时，按 push_tokens.platform 在这里分流即可；
  * 前提仍然是客户端先拿到 token 并调 POST /api/push-token 上报。
  */
+/** 没有 token 的告警做 10 分钟节流，避免每 30s 刷日志 */
+const noTokenWarnedAt = new Map<string, number>()
+
 async function deliver(userId: string, title: string, body: string, data: Record<string, unknown>): Promise<boolean> {
   const tokens = listPushTokens(userId)
-  // 没有任何厂商 token 就直接失败，避免离线用户每条消息每 30s 刷一行日志
-  if (!tokens.length) return false
+  if (!tokens.length) {
+    const lastWarn = noTokenWarnedAt.get(userId) ?? 0
+    if (now() - lastWarn > 10 * 60_000) {
+      console.warn(`[push] ${userId} 没有推送 token，outbox 保留等待重试`)
+      noTokenWarnedAt.set(userId, now())
+    }
+    return false
+  }
+  noTokenWarnedAt.delete(userId)
+  console.log(
+    `[push] ${userId} 待下发 token 数=${tokens.length} [${tokens.map(maskPushToken).join(', ')}]`,
+  )
   const messageId = typeof data.messageId === 'string' ? data.messageId : undefined
   let delivered = false
   for (const token of tokens) {
+    const tokenTag = maskPushToken(token)
     const result = await sendHuaweiPush(token, { title, body, messageId })
     if (result.ok) {
       delivered = true
       console.log(
-        `[push] ${userId} token ${token.slice(0, 8)}… 已受理${result.requestId ? ` req=${result.requestId}` : ''}`,
+        `[push] ${userId} token=${tokenTag} 已受理${result.requestId ? ` req=${result.requestId}` : ''}`,
       )
       continue
     }
     if (result.invalidToken) {
       removePushToken(token)
-      console.warn(`[push] ${userId} 的华为 token 已失效，已删除`)
+      console.warn(`[push] ${userId} token=${tokenTag} 已失效，已从 push_tokens 删除`)
       continue
     }
-    console.warn(`[push] ${userId} 下发失败 ${result.code ?? ''} ${result.message ?? ''}`.trim())
+    console.warn(
+      `[push] ${userId} token=${tokenTag} 下发失败 code=${result.code ?? '-'} msg=${result.message ?? '-'}`,
+    )
   }
-  if (delivered) console.log(`[push] → ${userId} ${title}`)
+  console.log(`[push] ${userId} 下发完成 delivered=${delivered} tokens=${tokens.length}`)
   return delivered
 }
 
 export async function dispatchOutbox(): Promise<void> {
   const rows = pendingOutbox()
+  if (!rows.length) return
+  console.log(`[push] outbox 本轮待处理 ${rows.length} 条`)
+  let sent = 0
+  let kept = 0
   for (const row of rows) {
+    const age = now() - Number(row.created_at)
     // 超过 24 小时还没送达就放弃，避免离线用户积压无限增长
-    if (now() - Number(row.created_at) > 24 * 3600_000) {
+    if (age > 24 * 3600_000) {
+      console.warn(
+        `[push] outbox #${row.id} user=${row.user_id} 已积压 ${Math.round(age / 3600_000)}h，放弃并标记 sent`,
+      )
       markOutboxSent(row.id)
+      sent += 1
       continue
     }
+    console.log(`[push] outbox #${row.id} user=${row.user_id} title="${row.title}"`)
     const ok = await deliver(row.user_id, row.title, row.body, JSON.parse(row.data || '{}'))
-    if (ok) markOutboxSent(row.id)
+    if (ok) {
+      markOutboxSent(row.id)
+      sent += 1
+      console.log(`[push] outbox #${row.id} 已标记 sent`)
+    } else {
+      kept += 1
+      console.warn(`[push] outbox #${row.id} 未送达，保留 pending`)
+    }
   }
+  console.log(`[push] outbox 本轮完成 sent=${sent} kept=${kept}`)
 }
 
 /* ---------------- 晨报 / 复盘（纯模板，0 token） ---------------- */
@@ -94,6 +128,9 @@ export function sendBriefing(userId: string): { title: string; messageId: string
   const message = addMessage(userId, 'ai', `${title}\n${body}`, { kind: 'briefing' })
   if (user && !inQuietHours(user.quietStart, user.quietEnd)) {
     addOutbox(userId, title, body, { type: 'briefing', messageId: message.id, date }, message.id)
+    console.log(`[briefing] ${userId} 已写 outbox messageId=${message.id}`)
+  } else if (user) {
+    console.log(`[briefing] ${userId} 处于免打扰 ${user.quietStart}-${user.quietEnd}，跳过推送`)
   }
   console.log(`[briefing] ${userId} ${date}`)
   return { title, messageId: message.id }
@@ -114,6 +151,9 @@ export function sendReview(userId: string): { title: string; messageId: string }
   const message = addMessage(userId, 'ai', `${title}\n${body}`, { kind: 'review' })
   if (user && !inQuietHours(user.quietStart, user.quietEnd)) {
     addOutbox(userId, title, body, { type: 'review', messageId: message.id, date: today }, message.id)
+    console.log(`[review] ${userId} 已写 outbox messageId=${message.id}`)
+  } else if (user) {
+    console.log(`[review] ${userId} 处于免打扰 ${user.quietStart}-${user.quietEnd}，跳过推送`)
   }
   console.log(`[review] ${userId} ${today}`)
   return { title, messageId: message.id }
@@ -126,11 +166,24 @@ export function armReminder(userId: string, dutyId: string, dueAt: number): void
 }
 
 function remindDuty(userId: string, dutyId: string | null): void {
-  if (!dutyId) return
+  if (!dutyId) {
+    console.log(`[reminder] user=${userId} 没有 dutyId，跳过`)
+    return
+  }
   const duty = getDuty(userId, dutyId)
-  if (!duty || duty.status === 'done' || duty.status === 'dropped') return
+  if (!duty) {
+    console.warn(`[reminder] user=${userId} duty=${dutyId} 不存在，跳过`)
+    return
+  }
+  if (duty.status === 'done' || duty.status === 'dropped') {
+    console.log(`[reminder] user=${userId} duty=${duty.id} 状态=${duty.status}，跳过`)
+    return
+  }
   const user = getUser(userId)
   const today = localDate()
+  console.log(
+    `[reminder] 触发 user=${userId} duty=${duty.id} title="${duty.title}" date=${duty.date} time=${duty.timeLabel}`,
+  )
   // 提前提醒（比如节日提前 14 天）时 duty.date 还在未来，别说「到点了」
   const text = duty.date === today
     ? `${duty.timeLabel} 到点了：${duty.title}`
@@ -139,6 +192,11 @@ function remindDuty(userId: string, dutyId: string | null): void {
   updateDuty(userId, duty.id, { lastNotifiedAt: now() })
   if (user && !inQuietHours(user.quietStart, user.quietEnd)) {
     addOutbox(userId, '该做这件事了', text, { type: 'duty', dutyId: duty.id, messageId: message.id }, message.id)
+    console.log(`[reminder] user=${userId} 已写 outbox messageId=${message.id}`)
+  } else if (user) {
+    console.log(`[reminder] user=${userId} 处于免打扰 ${user.quietStart}-${user.quietEnd}，跳过推送`)
+  } else {
+    console.warn(`[reminder] user=${userId} 不存在，消息已生成但不推送`)
   }
 }
 
@@ -146,9 +204,15 @@ function remindDuty(userId: string, dutyId: string | null): void {
 
 export function handleEvent(userId: string, kind: string, payload: Record<string, unknown>): void {
   const text = typeof payload.text === 'string' ? payload.text : ''
-  if (!text) return
+  if (!text) {
+    console.log(`[event] user=${userId} kind=${kind} 没有文本，跳过`)
+    return
+  }
   const extracted = extractFromText(text)
-  if (!extracted) return
+  if (!extracted) {
+    console.log(`[event] user=${userId} kind=${kind} 未识别出待办，跳过`)
+    return
+  }
   const today = localDate()
   const duty = createDuty(userId, {
     title: extracted.title,
@@ -219,6 +283,7 @@ function tick(): void {
     ensureFestivalDutiesDaily()
     const timers = dueTimers(now())
     for (const item of timers) {
+      console.log(`[scheduler] 到期 timer #${item.id} kind=${item.kind} user=${item.user_id}`)
       if (item.kind === 'briefing') sendBriefing(item.user_id)
       else if (item.kind === 'review') sendReview(item.user_id)
       else remindDuty(item.user_id, item.duty_id)
@@ -229,12 +294,15 @@ function tick(): void {
     const events = db
       .prepare('SELECT * FROM events WHERE status = ? ORDER BY created_at LIMIT 20')
       .all('pending') as { id: number; user_id: string; kind: string; payload: string }[]
+    if (events.length) console.log(`[event] 本轮待处理 ${events.length} 条`)
     for (const event of events) {
       try {
+        console.log(`[event] 处理 #${event.id} user=${event.user_id} kind=${event.kind}`)
         handleEvent(event.user_id, event.kind, JSON.parse(event.payload || '{}'))
         db.prepare('UPDATE events SET status = ? WHERE id = ?').run('done', event.id)
+        console.log(`[event] #${event.id} 已标记 done`)
       } catch (error) {
-        console.warn('[event] 处理失败', error)
+        console.warn(`[event] #${event.id} 处理失败`, error)
         db.prepare('UPDATE events SET status = ?, attempts = attempts + 1 WHERE id = ?').run('failed', event.id)
       }
     }

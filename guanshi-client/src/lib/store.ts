@@ -218,11 +218,15 @@ let reportedPushToken = ''
 /** 上报华为推送 token；模拟器没有 HMS Core 时拿不到，静默跳过 */
 async function reportPushToken(): Promise<void> {
   const token = await getHuaweiPushToken()
-  if (!token || token === reportedPushToken) return
+  if (!token) {
+    console.warn('[push] 没有拿到华为 token，跳过上报（模拟器或缺 HMS Core 时属正常）')
+    return
+  }
+  if (token === reportedPushToken) return
   try {
     await api.registerPushToken(token)
     reportedPushToken = token
-    console.log('[push] 华为 token 已上报')
+    console.log(`[push] 华为 token 已上报 ${token.slice(0, 8)}…${token.slice(-4)}`)
   } catch (error) {
     console.warn('[push] token 上报失败', error)
   }

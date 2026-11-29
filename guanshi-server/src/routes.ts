@@ -34,7 +34,7 @@ import {
 import { handleEvent, sendBriefing, sendReview } from './services'
 import { calendarFestivals } from './holidays'
 import { armByTimeLabel } from './reminders'
-import { sendHuaweiPush } from './huawei'
+import { maskPushToken, sendHuaweiPush } from './huawei'
 import { localDate, newId } from './util'
 import type { DutyStatus } from './types'
 
@@ -472,7 +472,7 @@ router.post(
     }
     const platform = String(req.body?.platform || 'android')
     registerPushToken(req.userId, token, platform)
-    console.log(`[push] ${req.userId} 上报 token ${token.slice(0, 8)}… (${platform})`)
+    console.log(`[push] ${req.userId} 上报 token ${maskPushToken(token)} (${platform})`)
     res.json({ ok: true })
   }),
 )
@@ -520,6 +520,9 @@ router.post(
       // 排查点击动作是否影响展示：none 不带 click_action，legacy 用旧版 intent
       const click: 'message' | 'legacy' | 'none' =
         req.body?.click === 'none' || req.body?.click === 'legacy' ? req.body.click : 'message'
+      console.log(
+        `[push] 测试推送 user=${req.userId} kind=huawei test=${test} click=${click} tokens=${tokens.length}`,
+      )
       const results: {
         ok: boolean
         token: string
@@ -530,9 +533,14 @@ router.post(
       for (const token of tokens) {
         const result = await sendHuaweiPush(token, { title, body, test, click })
         if (result.invalidToken) removePushToken(token)
+        const tokenTag = maskPushToken(token)
+        console.log(
+          `[push] 测试推送 token=${tokenTag} ok=${result.ok} code=${result.code ?? '-'} ` +
+            `requestId=${result.requestId ?? '-'}${result.invalidToken ? ' 已删除失效 token' : ''}`,
+        )
         results.push({
           ok: result.ok,
-          token: `${token.slice(0, 8)}…`,
+          token: tokenTag,
           requestId: result.requestId,
           code: result.code,
           message: result.message,

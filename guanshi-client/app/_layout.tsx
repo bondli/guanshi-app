@@ -50,6 +50,7 @@ try {
 }
 
 function openMessage(messageId?: string): void {
+  console.log(`[push] 打开助手 messageId=${messageId ?? '-'}`)
   router.push(messageId ? { pathname: '/chat', params: { messageId } } : '/chat')
 }
 
@@ -288,12 +289,16 @@ export default function RootLayout() {
   useEffect(() => {
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (!response) return
+        if (!response) {
+          console.log('[push] 冷启动没有待处理的通知点击')
+          return
+        }
         const data = response.notification.request.content.data as { messageId?: string } | undefined
+        console.log(`[push] 冷启动来自通知点击 messageId=${data?.messageId ?? '-'}`)
         void useApp.getState().refresh().then(() => openMessage(data?.messageId))
         void Notifications.clearLastNotificationResponseAsync().catch(() => undefined)
       })
-      .catch(() => undefined)
+      .catch((error) => console.warn('[push] 读取冷启动通知点击失败', error))
   }, [])
 
   useEffect(() => {
@@ -306,10 +311,12 @@ export default function RootLayout() {
     })
     const offNotification = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as { messageId?: string } | undefined
+      console.log(`[push] 运行中收到通知点击 messageId=${data?.messageId ?? '-'}`)
       void useApp.getState().refresh().then(() => openMessage(data?.messageId))
     })
     const handleUrl = (url: string) => {
       const match = url.match(/[?&]messageId=([^&]+)/)
+      console.log(`[push] 收到深链 ${url}`)
       if (url.includes('assistant') || url.includes('/chat')) {
         openMessage(match ? decodeURIComponent(match[1]) : undefined)
       }
