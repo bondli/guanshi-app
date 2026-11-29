@@ -222,12 +222,12 @@
         点击：<code>_layout.tsx</code> 注册 <code>addNotificationResponseReceivedListener</code>（热启动）和
         <code>getLastNotificationResponseAsync</code>（冷启动），取到 <code>messageId</code> 后跳
         <code>/chat?messageId=</code>，由 <code>setHighlight</code> 高亮气泡。<br>
-        深链 <code>guanshi://assistant?messageId=</code> 走同一套处理。
+        深链 <code>guanshi://chat?messageId=</code> 走同一套处理。
       </p>
     </div>
   </div>
 
-  <p class="note">前台通道只在 App 进程活着时有效；厂商推送 SDK 尚未接入，deliver() 只写日志。设置页的「测试推送通道」用本地通知模拟同一条 messageId 路径。</p>
+  <p class="note">前台通道只在 App 进程活着时有效；厂商通道当前接的是华为 Push Kit，其余厂商按 push_tokens.platform 分流接入。</p>
 </main>
 </body>
 </html>

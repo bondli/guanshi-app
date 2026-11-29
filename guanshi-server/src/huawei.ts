@@ -66,8 +66,10 @@ export interface HuaweiSendResult {
 }
 
 function clickIntent(messageId?: string): string {
-  const path = messageId ? `/chat?messageId=${encodeURIComponent(messageId)}` : '/chat'
-  return `intent://${APP_PACKAGE}${path}#Intent;scheme=${DEEP_LINK_SCHEME};launchFlags=0x10000000;end`
+  // Expo Router 把 scheme 后的第一段当路径：guanshi://chat?messageId=xxx → /chat。
+  // 不要把包名放在 host 位置，否则会被解析成 /com.guanshi.app/chat 导致页面找不到。
+  const target = messageId ? `chat?messageId=${encodeURIComponent(messageId)}` : 'chat'
+  return `intent://${target}#Intent;scheme=${DEEP_LINK_SCHEME};package=${APP_PACKAGE};launchFlags=0x10000000;end`
 }
 
 function buildPayload(pushToken: string, message: HuaweiMessage): Record<string, unknown> {

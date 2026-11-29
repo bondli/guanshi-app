@@ -390,11 +390,11 @@ outbox(pending)
   → 全部失败 → 标记 failed，用户下次打开 App 时在对话里补展示（消息已存在）
 ```
 
-端侧点击推送 → 深链 `guanshi://assistant?messageId=...` → 打开助手 Tab → 定位并高亮该条消息 → 清未读点。
+端侧点击推送 → 深链 `guanshi://chat?messageId=...` → 打开助手 Tab → 定位并高亮该条消息 → 清未读点。
 
 **去重与合并**：同一 Duty 同一天的多条提醒复用同一 `messageId`，只更新 `notify_count` 与文案，不新增消息行，避免刷屏。
 
-MVP 先接 FCM + 小米，其余按用户设备分布逐步补。
+当前已接华为 Push Kit；FCM / 小米 / OPPO / vivo 后续按用户设备分布逐步补。
 
 ---
 

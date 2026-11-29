@@ -44,6 +44,7 @@ export default function ChatScreen() {
   const [input, setInput] = useState('')
   const [voiceOpen, setVoiceOpen] = useState(false)
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null)
+  const messageOffsets = useRef<Record<string, number>>({})
   const lastVoiceParam = useRef('')
 
   const todayDuties = duties.filter((d) => d.date === todayISO() && d.status !== 'dropped')
@@ -60,6 +61,21 @@ export default function ChatScreen() {
     const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80)
     return () => clearTimeout(timer)
   }, [messages.length, chatLoading])
+
+  // 从推送点进来时滚到对应消息，而不是停在最新一条
+  useEffect(() => {
+    const target = typeof params.messageId === 'string' ? params.messageId : ''
+    if (!target) return undefined
+    const timers = [150, 500].map((delay) =>
+      setTimeout(() => {
+        const y = messageOffsets.current[target]
+        if (typeof y === 'number') {
+          scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true })
+        }
+      }, delay),
+    )
+    return () => timers.forEach((timer) => clearTimeout(timer))
+  }, [params.messageId, messages.length])
 
   useEffect(() => {
     // 首页「说一句」每次带新的时间戳，回到助手页就能重新拉起语音浮层
@@ -140,18 +156,24 @@ export default function ChatScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {messages.map((message) => (
-            <MessageBubble
+            <View
               key={message.id}
-              message={message}
-              duty={message.dutyId ? dutyMap.get(message.dutyId) : undefined}
-              todayDuties={todayDuties}
-              highlight={highlight === message.id}
-              onToggleDuty={(duty) => void toggleDuty(duty.id)}
-              onSnooze={(duty) => void snoozeDuty(duty.id)}
-              onOpenDuty={onOpenDuty}
-              onCompleteAll={() => void onCompleteAll()}
-              onOpenToday={() => router.push('/')}
-            />
+              onLayout={(event) => {
+                messageOffsets.current[message.id] = event.nativeEvent.layout.y
+              }}
+            >
+              <MessageBubble
+                message={message}
+                duty={message.dutyId ? dutyMap.get(message.dutyId) : undefined}
+                todayDuties={todayDuties}
+                highlight={highlight === message.id}
+                onToggleDuty={(duty) => void toggleDuty(duty.id)}
+                onSnooze={(duty) => void snoozeDuty(duty.id)}
+                onOpenDuty={onOpenDuty}
+                onCompleteAll={() => void onCompleteAll()}
+                onOpenToday={() => router.push('/')}
+              />
+            </View>
           ))}
           {chatLoading ? <TypingBubble /> : null}
           {!messages.length ? (
