@@ -1,12 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
-import * as Notifications from 'expo-notifications'
-import { Platform } from 'react-native'
 import { create } from 'zustand'
 import { ApiError, DEFAULT_API_BASE, api, getApiBase, setApiBase, setToken } from './api'
 import { addDaysISO, firstLine, localDateOf, todayISO } from './format'
 import {
-  REMINDER_CHANNEL,
   clearPendingShare,
   drainNotifications,
   getHuaweiPushToken,
@@ -18,7 +15,6 @@ import {
   smsLastSeen,
 } from './native'
 import { seedBootstrap } from './seed'
-import { ensureStream, stopStream, type StreamMessage } from './stream'
 import type {
   Bootstrap,
   Collection,
@@ -232,36 +228,6 @@ async function reportPushToken(): Promise<void> {
   }
 }
 
-/* ---------------- 前台推送（WebSocket） ---------------- */
-
-const notifiedIds = new Set<string>()
-
-async function onStreamMessage(message: StreamMessage): Promise<void> {
-  if (message.messageId) {
-    if (notifiedIds.has(message.messageId)) return
-    notifiedIds.add(message.messageId)
-    if (notifiedIds.size > 200) notifiedIds.clear()
-  }
-  if (message.type === 'backlog') console.log(`[stream] 收到 ${message.count || 1} 条积压提醒`)
-  const loud = message.kind === 'briefing'
-  try {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: message.title,
-        body: message.body.length > 120 ? `${message.body.slice(0, 120)}…` : message.body,
-        data: { messageId: message.messageId, kind: message.kind },
-        ...(loud ? { sound: 'default' as const } : {}),
-      },
-      // 用自建渠道（带声音），是否响铃再由 handler 按 kind 决定
-      trigger: Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : null,
-    })
-  } catch (error) {
-    // 没有通知权限时静默，数据仍会刷新
-    console.warn('[stream] 本地通知失败', error)
-  }
-  await useApp.getState().refresh()
-}
-
 export const useApp = create<AppState>()((set, get) => ({
   hydrated: false,
   token: null,
@@ -359,7 +325,6 @@ export const useApp = create<AppState>()((set, get) => ({
         festivals: data.festivals || [],
         unread: data.unread,
       })
-      ensureStream(token, (message) => void onStreamMessage(message))
       void reportPushToken()
       void get().ingestDeviceData()
     } catch {
@@ -399,8 +364,6 @@ export const useApp = create<AppState>()((set, get) => ({
         festivals: data.festivals || [],
         unread: data.unread,
       })
-      const liveToken = get().token
-      if (liveToken) ensureStream(liveToken, (message) => void onStreamMessage(message))
     } catch {
       set({ online: false })
     } finally {
@@ -418,7 +381,6 @@ export const useApp = create<AppState>()((set, get) => ({
     if (patch.iflytek) await secureSet(IFLYTEK_KEY, JSON.stringify(next.iflytek))
     if (patch.llm) await secureSet(LLM_KEY, JSON.stringify(next.llm))
     if (patch.apiBase) {
-      stopStream()
       setApiBase(next.apiBase)
       setToken(null)
       set({ token: null })

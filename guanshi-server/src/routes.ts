@@ -507,7 +507,7 @@ router.post(
       return
     }
     if (kind === 'huawei') {
-      // 直接打华为通道：不创建会话消息、不走 WebSocket，用来单独验证厂商推送
+      // 直接打华为通道：不创建会话消息、不写 outbox，用来单独验证厂商推送
       const tokens = listPushTokens(req.userId)
       if (!tokens.length) {
         res.status(400).json({ error: '这台设备还没上报华为推送 token' })

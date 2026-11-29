@@ -12,17 +12,14 @@ import {
   getUser,
   listDuties,
   listPushTokens,
-  markOutboxDelivered,
   markOutboxSent,
   pendingOutbox,
-  pendingOutboxForUser,
   removePushToken,
   updateDuty,
 } from './repos'
 import type { Duty } from './types'
 import { sendHuaweiPush } from './huawei'
 import { ensureFestivalDuties } from './holidays'
-import { pushToUser } from './stream'
 import { addDays, atLocal, localDate, localTime, now } from './util'
 
 /* ---------------- 推送分发 ---------------- */
@@ -74,27 +71,6 @@ export async function dispatchOutbox(): Promise<void> {
     }
     const ok = await deliver(row.user_id, row.title, row.body, JSON.parse(row.data || '{}'))
     if (ok) markOutboxSent(row.id)
-  }
-}
-
-/** 客户端 WebSocket 连上时调用：把离线期间积压的提醒一次性补发 */
-export function flushPendingToUser(userId: string): void {
-  const rows = pendingOutboxForUser(userId)
-  if (!rows.length) return
-  const latest = rows[rows.length - 1]
-  const data = JSON.parse(latest.data || '{}') as Record<string, unknown>
-  const count = rows.length
-  const delivered = pushToUser(userId, {
-    type: 'backlog',
-    count,
-    title: count > 1 ? `你有 ${count} 条提醒` : latest.title,
-    body: count > 1 ? `${latest.title} 等 ${count} 条，点开助手查看` : latest.body,
-    messageId: typeof data.messageId === 'string' ? data.messageId : undefined,
-    kind: typeof data.type === 'string' ? data.type : undefined,
-  })
-  if (delivered) {
-    markOutboxDelivered(rows.map((row) => row.id))
-    console.log(`[stream] ${userId} 补发 ${count} 条积压提醒`)
   }
 }
 

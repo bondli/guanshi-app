@@ -111,7 +111,7 @@ interface PushNative {
   deleteToken(): Promise<boolean>
 }
 
-/** 拿不到（模拟器没 HMS Core、没放 agconnect-services.json）时返回 null，静默降级到前台通道 */
+/** 拿不到（模拟器没 HMS Core、没放 agconnect-services.json）时返回 null，静默跳过 */
 export async function getHuaweiPushToken(): Promise<string | null> {
   const module = mod<PushNative>('GuanshiPush')
   if (!module) return null

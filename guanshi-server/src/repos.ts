@@ -1,6 +1,5 @@
 import { db } from './db'
 import { seedUser } from './seed'
-import { pushToUser } from './stream'
 import type { Collection, Duty, DutyStatus, Family, Memory, Message, User } from './types'
 import { addDays, localDate, localTime, newId, now, parseJson } from './util'
 
@@ -429,45 +428,23 @@ export function addOutbox(
   data: Record<string, unknown> = {},
   messageId?: string,
 ): void {
-  const info = db
-    .prepare('INSERT INTO outbox (user_id,message_id,title,body,data,status,created_at) VALUES (?,?,?,?,?,?,?)')
-    .run(userId, messageId ?? null, title, body, JSON.stringify(data), 'pending', now())
-
-  // 前台长连接即时下发；送达就标记 sent，避免下次连上时重复补发
-  const delivered = pushToUser(userId, {
-    type: 'message',
+  db.prepare('INSERT INTO outbox (user_id,message_id,title,body,data,status,created_at) VALUES (?,?,?,?,?,?,?)').run(
+    userId,
+    messageId ?? null,
     title,
     body,
-    messageId: messageId ?? (typeof data.messageId === 'string' ? data.messageId : undefined),
-    dutyId: typeof data.dutyId === 'string' ? data.dutyId : undefined,
-    kind: typeof data.type === 'string' ? data.type : undefined,
-  })
-  if (delivered) {
-    db.prepare('UPDATE outbox SET status = ?, sent_at = ? WHERE id = ?').run('sent', now(), Number(info.lastInsertRowid))
-  }
+    JSON.stringify(data),
+    'pending',
+    now(),
+  )
 }
 
 export function pendingOutbox(limit = 50): Row[] {
   return db.prepare('SELECT * FROM outbox WHERE status = ? ORDER BY created_at LIMIT ?').all('pending', limit) as Row[]
 }
 
-export function pendingOutboxForUser(userId: string): Row[] {
-  return db
-    .prepare('SELECT * FROM outbox WHERE status = ? AND user_id = ? ORDER BY created_at')
-    .all('pending', userId) as Row[]
-}
-
 export function markOutboxSent(id: number): void {
   db.prepare('UPDATE outbox SET status = ?, sent_at = ? WHERE id = ?').run('sent', now(), id)
-}
-
-export function markOutboxDelivered(ids: number[]): void {
-  if (!ids.length) return
-  const stmt = db.prepare('UPDATE outbox SET status = ?, sent_at = ? WHERE id = ?')
-  const tx = db.transaction((list: number[]) => {
-    for (const id of list) stmt.run('sent', now(), id)
-  })
-  tx(ids)
 }
 
 /** created_at 每次上报都会刷新，可当作 token 的最后上报时间 */

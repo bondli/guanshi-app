@@ -113,7 +113,7 @@ cd guanshi-client && npm run typecheck
 
 - **身份**：首启生成 `deviceId`（AsyncStorage）→ `POST /api/auth/login` → `token = user.id`（SecureStore）→ 之后所有请求带 `Authorization: Bearer <token>`。没有账号密码，卸载重装即换新身份。
 - **传输加密**：`GET /api/crypto/public-key` 拿公钥，客户端 Kotlin 侧 RSA-OAEP(SHA-256) 加密敏感字段，与 Node 的 `oaepHash: 'sha256'` 对齐。
-- **消息与推送同源**：先写 `messages`，再写 `outbox`（带 `messageId`）。前台通过 WebSocket（`/api/stream`）即时下发，客户端弹本地通知；点通知按 `messageId` 回到 `/chat` 高亮同一条。免打扰只跳过投递，消息仍留在助手。
+- **消息与推送同源**：先写 `messages`，再写 `outbox`（带 `messageId`）。云端每 30s 扫描 outbox，统一走华为 Push Kit 下发；点通知按 `messageId` 回到 `/chat` 高亮同一条。免打扰只跳过投递，消息仍留在助手。
 - **节日日历**：`lunar-javascript` 本地计算公历/农历节日与 24 节气，`HolidayUtil` 提供法定休假与调休；每天一次幂等生成未来一年的节日待办与提前提醒，用户删掉的不会重建。
 - **收藏来源**：剪贴板识别 `mp.weixin.qq.com`、`v.douyin.com`、`xhslink.cn|com`，标题直接从句式里解析。详情页「打开原链接」按来源分流：微信文章用系统浏览器打开，小红书短链还原为 noteId 后用 `xhsdiscover://item/<id>` 直达笔记，抖音等其余来源把原始分享文本写回剪贴板再拉起 App。
 
@@ -131,7 +131,6 @@ cd guanshi-client && npm run typecheck
 | GET/POST | `/api/memories`、`/api/family` | 记忆与家人 |
 | PATCH | `/api/me/settings` | 晨报、复盘、免打扰、提醒风格 |
 | POST | `/api/push/test` | `kind=briefing/review` 触发晨报或复盘；`kind=huawei` 直接发一条华为推送测试 |
-| WS | `/api/stream?token=` | 前台即时通道 |
 
 ## 已知限制
 

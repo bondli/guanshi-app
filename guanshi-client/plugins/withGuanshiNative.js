@@ -296,7 +296,7 @@ function copyAgconnectConfig(config) {
       const from = agconnectSource(cfg.modRequest.projectRoot)
       if (!fs.existsSync(from)) {
         console.warn(
-          '[withGuanshiNative] 未找到 native/agconnect-services.json，华为推送不会生效（前台通道不受影响）',
+          '[withGuanshiNative] 未找到 native/agconnect-services.json，华为推送不会生效',
         )
         return cfg
       }
