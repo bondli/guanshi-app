@@ -57,6 +57,8 @@ export interface HuaweiMessage {
   messageId?: string
   /** 测试消息：豁免资讯营销类每日 2 条的频控 */
   test?: boolean
+  /** 排查用：none 不带点击动作，legacy 用旧版带包名 host 的 intent */
+  click?: 'message' | 'legacy' | 'none'
 }
 
 export interface HuaweiSendResult {
@@ -76,15 +78,27 @@ function clickIntent(messageId?: string): string {
   return `intent://${target}#Intent;scheme=${DEEP_LINK_SCHEME};package=${APP_PACKAGE};launchFlags=0x10000000;end`
 }
 
+function legacyClickIntent(messageId?: string): string {
+  const path = messageId ? `/chat?messageId=${encodeURIComponent(messageId)}` : '/chat'
+  // 旧版可正常展示的写法，保留用于排查
+  return `intent://${APP_PACKAGE}${path}#Intent;scheme=${DEEP_LINK_SCHEME};launchFlags=0x10000000;end`
+}
+
 function buildPayload(pushToken: string, message: HuaweiMessage): Record<string, unknown> {
+  const notification: Record<string, unknown> = {
+    title: message.title,
+    body: message.body,
+    importance: 'NORMAL',
+  }
+  const click = message.click ?? 'message'
+  if (click === 'message') {
+    notification.click_action = { type: 1, intent: clickIntent(message.messageId) }
+  } else if (click === 'legacy') {
+    notification.click_action = { type: 1, intent: legacyClickIntent(message.messageId) }
+  }
   const android: Record<string, unknown> = {
     ttl: '86400s',
-    notification: {
-      title: message.title,
-      body: message.body,
-      importance: 'NORMAL',
-      click_action: { type: 1, intent: clickIntent(message.messageId) },
-    },
+    notification,
   }
   // 自分类权益通过后 category=WORK 才是「锁屏+铃声+振动」，未通过时带上也会被归为资讯营销
   if (config.huawei.category) android.category = config.huawei.category

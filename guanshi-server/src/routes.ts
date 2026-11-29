@@ -517,6 +517,9 @@ router.post(
       const body = String(req.body?.body || '能看到这条通知，说明华为推送通道已打通。')
       // test=true 走华为测试消息，豁免资讯营销类每日 2 条的频控
       const test = req.body?.test === true
+      // 排查点击动作是否影响展示：none 不带 click_action，legacy 用旧版 intent
+      const click: 'message' | 'legacy' | 'none' =
+        req.body?.click === 'none' || req.body?.click === 'legacy' ? req.body.click : 'message'
       const results: {
         ok: boolean
         token: string
@@ -525,7 +528,7 @@ router.post(
         message?: string
       }[] = []
       for (const token of tokens) {
-        const result = await sendHuaweiPush(token, { title, body, test })
+        const result = await sendHuaweiPush(token, { title, body, test, click })
         if (result.invalidToken) removePushToken(token)
         results.push({
           ok: result.ok,
@@ -535,7 +538,7 @@ router.post(
           message: result.message,
         })
       }
-      res.json({ ok: results.some((item) => item.ok), results })
+      res.json({ ok: results.some((item) => item.ok), click, results })
       return
     }
     res.status(400).json({ error: '只支持 briefing / review / huawei' })
