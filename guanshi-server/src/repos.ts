@@ -386,6 +386,16 @@ export function createTimer(
   dueAt: number,
   options: { dutyId?: string; kind?: 'remind' | 'briefing' | 'review'; id?: string } = {},
 ): void {
+  // 同一条待办、同一时刻只保留一个未触发的定时器，避免重复排程响起两次
+  if (options.dutyId) {
+    const exists = db
+      .prepare('SELECT 1 FROM timers WHERE user_id = ? AND duty_id = ? AND due_at = ? AND fired = 0')
+      .get(userId, options.dutyId, dueAt)
+    if (exists) {
+      console.log(`[timer] user=${userId} duty=${options.dutyId} 同一时刻已有未触发定时器，跳过`)
+      return
+    }
+  }
   db.prepare(
     'INSERT OR IGNORE INTO timers (id,user_id,duty_id,kind,due_at,fired,created_at) VALUES (?,?,?,?,?,0,?)',
   ).run(

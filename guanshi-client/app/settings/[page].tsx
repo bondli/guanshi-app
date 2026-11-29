@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import * as Notifications from 'expo-notifications'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react-native'
 import { api, getServerPublicKey } from '@/src/lib/api'
@@ -169,21 +168,11 @@ function NotifyPage() {
       return
     }
     try {
-      const result = await api.testPush('briefing')
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: result.title,
-          body: '点开这条通知，会回到助手里的同一条消息',
-          data: { messageId: result.messageId },
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: 2,
-        },
-      })
+      await api.testPush('briefing')
       await useApp.getState().refresh()
       setTested(true)
-      showToast('2 秒后会收到测试通知')
+      // 测试消息也只走云端华为推送，不再额外发本地通知，否则会收到两条
+      showToast('测试推送已发起，请留意通知栏')
     } catch {
       showToast('推送失败，检查云端连接')
     }

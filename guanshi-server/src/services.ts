@@ -77,35 +77,47 @@ async function deliver(userId: string, title: string, body: string, data: Record
   return delivered
 }
 
+/** 防止上一轮还没发完、下一轮 tick 又把同一批 pending 再发一次 */
+let dispatching = false
+
 export async function dispatchOutbox(): Promise<void> {
+  if (dispatching) {
+    console.log('[push] 上一轮分发尚未结束，本轮跳过')
+    return
+  }
   const rows = pendingOutbox()
   if (!rows.length) return
-  console.log(`[push] outbox 本轮待处理 ${rows.length} 条`)
-  let sent = 0
-  let kept = 0
-  for (const row of rows) {
-    const age = now() - Number(row.created_at)
-    // 超过 24 小时还没送达就放弃，避免离线用户积压无限增长
-    if (age > 24 * 3600_000) {
-      console.warn(
-        `[push] outbox #${row.id} user=${row.user_id} 已积压 ${Math.round(age / 3600_000)}h，放弃并标记 sent`,
-      )
-      markOutboxSent(row.id)
-      sent += 1
-      continue
+  dispatching = true
+  try {
+    console.log(`[push] outbox 本轮待处理 ${rows.length} 条`)
+    let sent = 0
+    let kept = 0
+    for (const row of rows) {
+      const age = now() - Number(row.created_at)
+      // 超过 24 小时还没送达就放弃，避免离线用户积压无限增长
+      if (age > 24 * 3600_000) {
+        console.warn(
+          `[push] outbox #${row.id} user=${row.user_id} 已积压 ${Math.round(age / 3600_000)}h，放弃并标记 sent`,
+        )
+        markOutboxSent(row.id)
+        sent += 1
+        continue
+      }
+      console.log(`[push] outbox #${row.id} user=${row.user_id} title="${row.title}"`)
+      const ok = await deliver(row.user_id, row.title, row.body, JSON.parse(row.data || '{}'))
+      if (ok) {
+        markOutboxSent(row.id)
+        sent += 1
+        console.log(`[push] outbox #${row.id} 已标记 sent`)
+      } else {
+        kept += 1
+        console.warn(`[push] outbox #${row.id} 未送达，保留 pending`)
+      }
     }
-    console.log(`[push] outbox #${row.id} user=${row.user_id} title="${row.title}"`)
-    const ok = await deliver(row.user_id, row.title, row.body, JSON.parse(row.data || '{}'))
-    if (ok) {
-      markOutboxSent(row.id)
-      sent += 1
-      console.log(`[push] outbox #${row.id} 已标记 sent`)
-    } else {
-      kept += 1
-      console.warn(`[push] outbox #${row.id} 未送达，保留 pending`)
-    }
+    console.log(`[push] outbox 本轮完成 sent=${sent} kept=${kept}`)
+  } finally {
+    dispatching = false
   }
-  console.log(`[push] outbox 本轮完成 sent=${sent} kept=${kept}`)
 }
 
 /* ---------------- 晨报 / 复盘（纯模板，0 token） ---------------- */
@@ -177,6 +189,11 @@ function remindDuty(userId: string, dutyId: string | null): void {
   }
   if (duty.status === 'done' || duty.status === 'dropped') {
     console.log(`[reminder] user=${userId} duty=${duty.id} 状态=${duty.status}，跳过`)
+    return
+  }
+  // 同一时刻可能有重复定时器（历史数据或重复排程），60 秒内只提醒一次
+  if (duty.lastNotifiedAt && now() - duty.lastNotifiedAt < 60_000) {
+    console.log(`[reminder] user=${userId} duty=${duty.id} 刚刚已提醒过，跳过重复触发`)
     return
   }
   const user = getUser(userId)
