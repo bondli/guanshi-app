@@ -108,7 +108,7 @@ export default function DutyDetailScreen() {
   const onPurge = async () => {
     const ok = await confirm({
       title: '彻底删除',
-      message: '删除后无法恢复，这条待办和它未触发的提醒都会被清除。',
+      message: '删除后无法恢复，未触发的提醒也被清除',
       confirmText: '删除',
       tone: 'danger',
     })
@@ -122,14 +122,9 @@ export default function DutyDetailScreen() {
       <DetailHeader
         title="待办详情"
         right={
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable onPress={openEdit} hitSlop={8} style={{ padding: 6 }}>
-              <Pencil size={17} color={p.fg} />
-            </Pressable>
-            <Pressable onPress={onPurge} hitSlop={8} style={{ padding: 6 }}>
-              <Trash2 size={18} color={p.danger} />
-            </Pressable>
-          </View>
+          <Pressable onPress={onPurge} hitSlop={8} style={{ padding: 6 }}>
+            <Trash2 size={18} color={p.danger} />
+          </Pressable>
         }
       />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
