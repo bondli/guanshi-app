@@ -219,16 +219,16 @@ function remindDuty(userId: string, dutyId: string | null): void {
 
 /* ---------------- 事件处理 ---------------- */
 
-export function handleEvent(userId: string, kind: string, payload: Record<string, unknown>): void {
+export function handleEvent(userId: string, kind: string, payload: Record<string, unknown>): Duty | null {
   const text = typeof payload.text === 'string' ? payload.text : ''
   if (!text) {
     console.log(`[event] user=${userId} kind=${kind} 没有文本，跳过`)
-    return
+    return null
   }
   const extracted = extractFromText(text)
   if (!extracted) {
     console.log(`[event] user=${userId} kind=${kind} 未识别出待办，跳过`)
-    return
+    return null
   }
   const today = localDate()
   const date = extracted.date || today
@@ -238,7 +238,7 @@ export function handleEvent(userId: string, kind: string, payload: Record<string
   )
   if (duplicate) {
     console.log(`[event] user=${userId} kind=${kind} 已有相同待办「${extracted.title}」，跳过`)
-    return
+    return null
   }
   const duty = createDuty(userId, {
     title: extracted.title,
@@ -258,6 +258,7 @@ export function handleEvent(userId: string, kind: string, payload: Record<string
     dutyId: duty.id,
   })
   addOutbox(userId, '发现一件待办', message.text, { type: 'duty', dutyId: duty.id, messageId: message.id }, message.id)
+  return duty
 }
 
 /* ---------------- 调度器 ---------------- */

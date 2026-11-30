@@ -350,6 +350,19 @@ function TimeRow({
 function FamilyPage() {
   const p = usePalette()
   const family = useApp((s) => s.family)
+  const forgetFamily = useApp((s) => s.forgetFamily)
+  const confirm = useApp((s) => s.confirm)
+
+  const remove = async (person: (typeof family)[number]) => {
+    const ok = await confirm({
+      title: '删除家人',
+      message: `删除后「${person.name}」的生日与偏好不再显示。`,
+      confirmText: '删除',
+      tone: 'danger',
+    })
+    if (ok) await forgetFamily(person.id)
+  }
+
   return (
     <>
       <SectionTitle>家人</SectionTitle>
@@ -381,6 +394,13 @@ function FamilyPage() {
               </Text>
             </View>
             <Badge tone="brand">生日提醒</Badge>
+            <Pressable
+              onPress={() => void remove(person)}
+              hitSlop={8}
+              accessibilityLabel={`删除${person.name}`}
+            >
+              <X size={15} color={p.muted2} />
+            </Pressable>
           </View>
         ))}
       </ListCard>

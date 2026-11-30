@@ -128,6 +128,7 @@ interface AppState {
   removeCollection: (id: string) => Promise<void>
   addMemory: (kind: string, text: string) => Promise<void>
   forgetMemory: (id: string) => Promise<void>
+  forgetFamily: (id: string) => Promise<void>
   handleShare: (payload: SharePayload) => Promise<void>
   ingestDeviceData: () => Promise<void>
   ingestScreenshot: () => Promise<void>
@@ -455,7 +456,7 @@ export const useApp = create<AppState>()((set, get) => ({
     try {
       const result = await api.patchDuty(id, { status: 'open' })
       set({ duties: get().duties.map((d) => (d.id === id ? result.duty : d)) })
-      get().showToast('已加入今天的待办')
+      get().showToast('已确认，到点会提醒你')
     } catch {
       get().showToast('已在本机确认，联网后同步')
     }
@@ -688,6 +689,15 @@ export const useApp = create<AppState>()((set, get) => ({
     }
   },
 
+  forgetFamily: async (id) => {
+    set({ family: get().family.filter((person) => person.id !== id) })
+    try {
+      await api.deleteFamily(id)
+    } catch {
+      // 本地已删除
+    }
+  },
+
   handleShare: async (payload) => {
     clearPendingShare()
     let text = payload.text || ''
@@ -745,10 +755,13 @@ export const useApp = create<AppState>()((set, get) => ({
     if (!events.length) return
     try {
       const result = await api.events(events)
-      if (result.accepted > 0) {
-        get().showToast(`从短信和通知里发现 ${result.accepted} 条线索`)
-        setTimeout(() => void get().refresh(), 600)
+      const clues = result.clues ?? []
+      if (clues.length === 1) {
+        get().showToast(`发现线索「${clues[0].title}」，已放到首页待确认`)
+      } else if (clues.length > 1) {
+        get().showToast(`发现 ${clues.length} 条线索，已放到首页待确认`)
       }
+      if (clues.length) setTimeout(() => void get().refresh(), 600)
     } catch {
       // 下次启动再补
     }

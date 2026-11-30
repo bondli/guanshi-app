@@ -379,6 +379,10 @@ export function listFamily(userId: string): Family[] {
   }))
 }
 
+export function deleteFamily(userId: string, id: string): void {
+  db.prepare('DELETE FROM family WHERE user_id = ? AND id = ?').run(userId, id)
+}
+
 /* ---------------- 定时器 ---------------- */
 
 export function createTimer(

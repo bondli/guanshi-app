@@ -119,11 +119,15 @@ export default function TodayScreen() {
   const today = todayISO()
   const tomorrow = addDaysISO(1)
   const todayDuties = duties.filter((d) => d.date === today && d.status !== 'dropped')
-  const pending = todayDuties.filter((d) => d.status === 'pending')
+  // 待确认不限于今天：短信识别出的行程可能在明天或更晚，也要能看到并确认
+  const pending = duties
+    .filter((d) => d.status === 'pending')
+    .sort((a, b) => b.createdAt - a.createdAt)
+  const todayPending = pending.filter((d) => d.date === today)
   const open = todayDuties.filter((d) => d.status === 'open').sort((a, b) => a.sort - b.sort)
   const done = todayDuties.filter((d) => d.status === 'done')
   const tomorrowDuties = duties.filter((d) => d.date === tomorrow && d.status !== 'dropped')
-  const attention = pending.length + open.length
+  const attention = todayPending.length + open.length
 
   const dateText = useMemo(() => {
     const [, m, d] = today.split('-')
@@ -246,7 +250,7 @@ export default function TodayScreen() {
 
         {pending.length ? (
           <>
-            <SectionHead title="待确认" count={`${pending.length} 条 · 来自短信识别`} />
+            <SectionHead title="待确认" count={`${pending.length} 条 · 待你确认`} />
             {pending.map((duty) => (
               <View
                 key={duty.id}

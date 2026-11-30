@@ -11,6 +11,7 @@ import {
   createDuty,
   deleteCollection,
   deleteDuty,
+  deleteFamily,
   deleteMemory,
   ensureUser,
   getDuty,
@@ -177,11 +178,12 @@ router.patch(
       res.status(404).json({ error: '待办不存在' })
       return
     }
-    // 改了日期或时间要重排提醒：清掉旧定时器，再按新时间补一个
+    // 改了日期或时间要重排提醒；短信识别出的待确认待办，确认时也要补上提醒
     const scheduleChanged =
       (patch.date !== undefined && duty.date !== before.date) ||
       (patch.timeLabel !== undefined && duty.timeLabel !== before.timeLabel)
-    if (scheduleChanged && duty.status !== 'done' && duty.status !== 'dropped') {
+    const confirmed = before.status === 'pending' && duty.status === 'open'
+    if ((scheduleChanged || confirmed) && duty.status !== 'done' && duty.status !== 'dropped') {
       clearDutyTimers(req.userId, duty.id)
       armByTimeLabel(req.userId, duty)
     }
@@ -412,6 +414,15 @@ router.get(
   }),
 )
 
+router.delete(
+  '/family/:id',
+  auth,
+  wrap((req, res) => {
+    deleteFamily(req.userId, req.params.id)
+    res.json({ ok: true })
+  }),
+)
+
 /* ---------------- 事件上报（短信 / 通知 / 语音） ---------------- */
 
 router.post(
@@ -420,17 +431,19 @@ router.post(
   wrap((req, res) => {
     const events = Array.isArray(req.body?.events) ? req.body.events : [req.body]
     let accepted = 0
+    const clues: { id: string; title: string; date: string }[] = []
     for (const raw of events.slice(0, 30)) {
       const uid = String(raw?.uid || newId('e'))
       const kind = String(raw?.kind || 'other')
       const payload = raw?.payload || {}
       if (!saveEvent(req.userId, uid, kind, payload)) continue
       accepted += 1
-      handleEvent(req.userId, kind, payload)
+      const duty = handleEvent(req.userId, kind, payload)
+      if (duty) clues.push({ id: duty.id, title: duty.title, date: duty.date })
       // 已经同步处理完，标记掉，避免 30 秒后的 tick 再处理一遍
       markEventDone(req.userId, uid)
     }
-    res.json({ accepted })
+    res.json({ accepted, clues })
   }),
 )
 

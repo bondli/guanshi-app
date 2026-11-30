@@ -172,8 +172,13 @@ export const api = {
 
   family: () => request<{ family: Family[] }>('/family'),
 
+  deleteFamily: (id: string) => request<{ ok: boolean }>(`/family/${id}`, { method: 'DELETE' }),
+
   events: (events: { uid: string; kind: string; payload: Record<string, unknown> }[]) =>
-    request<{ accepted: number }>('/events', { method: 'POST', body: JSON.stringify({ events }) }),
+    request<{ accepted: number; clues?: { id: string; title: string; date: string }[] }>('/events', {
+      method: 'POST',
+      body: JSON.stringify({ events }),
+    }),
 
   ocr: (text: string) =>
     request<{ duty: Duty | null; text: string }>('/ocr', { method: 'POST', body: JSON.stringify({ text }) }),
