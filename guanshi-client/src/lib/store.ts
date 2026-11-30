@@ -33,6 +33,7 @@ const SETTINGS_KEY = 'guanshi.settings.v1'
 const CACHE_KEY = 'guanshi.cache.v1'
 const DEVICE_KEY = 'guanshi.device.v1'
 const TOKEN_KEY = 'guanshi.token.v1'
+const PLAN_KEY = 'guanshi.plan.v1'
 const IFLYTEK_KEY = 'guanshi.iflytek.v1'
 const LLM_KEY = 'guanshi.llm.v1'
 
@@ -129,6 +130,7 @@ interface AppState {
   addMemory: (kind: string, text: string) => Promise<void>
   forgetMemory: (id: string) => Promise<void>
   forgetFamily: (id: string) => Promise<void>
+  planFromMemories: (force?: boolean) => Promise<void>
   handleShare: (payload: SharePayload) => Promise<void>
   ingestDeviceData: () => Promise<void>
   ingestScreenshot: () => Promise<void>
@@ -332,6 +334,7 @@ export const useApp = create<AppState>()((set, get) => ({
       })
       void reportPushToken()
       void get().ingestDeviceData()
+      void get().planFromMemories()
     } catch {
       setToken(null)
       set({ online: false, token: null })
@@ -575,6 +578,8 @@ export const useApp = create<AppState>()((set, get) => ({
       })
       set({ stats: computeStats(duties, get().collections, get().stats) })
       void AsyncStorage.setItem(CACHE_KEY, cacheOf(get()))
+      // 聊出了新的长期记忆，立刻让模型重新规划一次周期提醒
+      if (result.memories.length) void get().planFromMemories(true)
     } catch {
       const fallback = localChatFallback(clean)
       const duty: Duty | null = fallback.createDuty
@@ -673,6 +678,7 @@ export const useApp = create<AppState>()((set, get) => ({
     try {
       const result = await api.addMemory(kind, text)
       set({ memories: [result.memory, ...get().memories] })
+      void get().planFromMemories(true)
     } catch {
       set({
         memories: [{ id: uid('m'), kind, text, createdAt: Date.now() }, ...get().memories],
@@ -695,6 +701,25 @@ export const useApp = create<AppState>()((set, get) => ({
       await api.deleteFamily(id)
     } catch {
       // 本地已删除
+    }
+  },
+
+  planFromMemories: async (force = false) => {
+    const state = get()
+    if (!state.online || !state.settings.llm.apiKey) return
+    // 每天最多自动规划一次；新增记忆后强制立即规划
+    const last = Number((await AsyncStorage.getItem(PLAN_KEY)) || 0)
+    if (!force && Date.now() - last < 12 * 3600_000) return
+    try {
+      const result = await api.plan(state.settings.llm)
+      await AsyncStorage.setItem(PLAN_KEY, String(Date.now()))
+      const count = result.routines.length + result.duties.length
+      if (count) {
+        await get().refresh()
+        get().showToast(`已根据记忆规划 ${count} 条提醒`)
+      }
+    } catch {
+      // 规划失败不影响正常使用，下次再试
     }
   },
 

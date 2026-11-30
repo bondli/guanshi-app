@@ -65,6 +65,20 @@ CREATE TABLE IF NOT EXISTS timers (
 );
 CREATE INDEX IF NOT EXISTS idx_timers_due ON timers(fired, due_at);
 
+CREATE TABLE IF NOT EXISTS routines (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT '行程',
+  weekday INTEGER NOT NULL,
+  remind_time TEXT NOT NULL DEFAULT '09:00',
+  advance_days INTEGER NOT NULL DEFAULT 7,
+  origin TEXT NOT NULL DEFAULT 'memory',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_routines_unique ON routines(user_id, weekday, title);
+
 CREATE TABLE IF NOT EXISTS messages (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,

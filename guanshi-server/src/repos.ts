@@ -1,6 +1,6 @@
 import { db } from './db'
 import { seedUser } from './seed'
-import type { Collection, Duty, DutyStatus, Family, Memory, Message, User } from './types'
+import type { Collection, Duty, DutyStatus, Family, Memory, Message, Routine, User } from './types'
 import { addDays, localDate, localTime, newId, now, parseJson } from './util'
 
 type Row = Record<string, any>
@@ -381,6 +381,60 @@ export function listFamily(userId: string): Family[] {
 
 export function deleteFamily(userId: string, id: string): void {
   db.prepare('DELETE FROM family WHERE user_id = ? AND id = ?').run(userId, id)
+}
+
+/* ---------------- 周期事项 ---------------- */
+
+export interface RoutineInput {
+  title: string
+  type?: string
+  weekday: number
+  remindTime?: string
+  advanceDays?: number
+  origin?: 'memory' | 'model'
+}
+
+export function listRoutines(userId: string): Routine[] {
+  const rows = db
+    .prepare('SELECT * FROM routines WHERE user_id = ? AND active = 1 ORDER BY weekday')
+    .all(userId) as Row[]
+  return rows.map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    title: row.title,
+    type: row.type,
+    weekday: row.weekday,
+    remindTime: row.remind_time,
+    advanceDays: row.advance_days,
+    origin: row.origin === 'model' ? 'model' : 'memory',
+    active: Boolean(row.active),
+  }))
+}
+
+/** 同一用户同一天的同名周期事项只保留一条，重复记忆不会重复排程 */
+export function upsertRoutine(userId: string, input: RoutineInput): boolean {
+  const info = db
+    .prepare(`
+      INSERT OR IGNORE INTO routines (id,user_id,title,type,weekday,remind_time,advance_days,origin,active,created_at)
+      VALUES (?,?,?,?,?,?,?,?,1,?)
+    `)
+    .run(
+      newId('r'),
+      userId,
+      input.title,
+      input.type || '行程',
+      input.weekday,
+      input.remindTime || '09:00',
+      input.advanceDays ?? 7,
+      input.origin || 'memory',
+      now(),
+    )
+  return info.changes > 0
+}
+
+/** 模型已经规划出规则后，停用正则兜底生成的旧规则，避免两套规则重复排程 */
+export function deactivateMemoryRoutines(userId: string): void {
+  db.prepare("UPDATE routines SET active = 0 WHERE user_id = ? AND origin = 'memory'").run(userId)
 }
 
 /* ---------------- 定时器 ---------------- */

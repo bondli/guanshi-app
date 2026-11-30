@@ -66,6 +66,22 @@ export interface Family {
   note: string
 }
 
+/** 从长期记忆里识别出的周期事项，用来生成每周待办与提醒 */
+export interface Routine {
+  id: string
+  userId: string
+  title: string
+  type: string
+  /** 1=周一 … 7=周日 */
+  weekday: number
+  remindTime: string
+  /** 提前几天提醒，买票类默认 7 天 */
+  advanceDays: number
+  /** memory=规则兜底解析，model=模型规划 */
+  origin: 'memory' | 'model'
+  active: boolean
+}
+
 export interface User {
   id: string
   deviceId: string

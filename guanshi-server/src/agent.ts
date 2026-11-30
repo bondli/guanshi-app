@@ -11,6 +11,7 @@ import {
 } from './repos'
 import type { Duty, Memory } from './types'
 import { armByTimeLabel } from './reminders'
+import { refreshRoutines } from './routines'
 import { addDays, localDate, localTime } from './util'
 
 export interface ChatResult {
@@ -255,6 +256,7 @@ function runTool(userId: string, call: ToolCall, result: ChatResult): string {
     case 'writeMemory': {
       const memory = addMemory(userId, String(args.kind || '事实'), String(args.text || '').slice(0, 200))
       result.memories.push(memory)
+      refreshRoutines(userId)
       return JSON.stringify({ ok: true, id: memory.id })
     }
     case 'readMemory': {
@@ -263,6 +265,28 @@ function runTool(userId: string, call: ToolCall, result: ChatResult): string {
     default:
       return JSON.stringify({ error: `未知工具 ${call.function.name}` })
   }
+}
+
+/**
+ * 模型不一定每次都记得调 writeMemory。
+ * 家人、生日这类稳定事实在服务端兜底记一条，避免聊完只在待办里留下痕迹。
+ */
+function captureStableFacts(userId: string, text: string, result: ChatResult): ChatResult {
+  const fact = text.trim()
+  const isFamily = /(爷爷|奶奶|外公|外婆|妈妈|妈|爸爸|爸|老婆|老公|爱人|儿子|女儿|孩子|哥哥|姐姐|弟弟|妹妹|家人)/.test(fact)
+  if (!isFamily || !/生日/.test(fact)) return result
+  const normalized = fact.replace(/\s+/g, '')
+  const datePhrase = fact.match(/(?:农历|阴历)?[一二三四五六七八九十\d]{1,2}月[一二三四五六七八九十\d]{1,3}/)?.[0]?.replace(/\s+/g, '')
+  const exists = listMemories(userId).some((memory) => {
+    const saved = memory.text.replace(/\s+/g, '')
+    if (saved === normalized) return true
+    return Boolean(datePhrase && saved.includes(datePhrase))
+  })
+  if (exists) return result
+  const memory = addMemory(userId, '关系', fact.slice(0, 200))
+  result.memories.push(memory)
+  refreshRoutines(userId)
+  return result
 }
 
 /** 客户端每次请求自带模型配置，服务端不保存 Key */
@@ -281,7 +305,7 @@ export async function chat(
 ): Promise<ChatResult> {
   const result: ChatResult = { reply: '', created: [], updated: [], memories: [], usedModel: false }
   if (!llm?.apiKey) {
-    return fallbackChat(userId, text, result)
+    return captureStableFacts(userId, text, fallbackChat(userId, text, result))
   }
 
   try {
@@ -306,13 +330,13 @@ export async function chat(
       }
     }
     const reply = (assistant?.content || '').trim()
-    if (!reply) return fallbackChat(userId, text, result)
+    if (!reply) return captureStableFacts(userId, text, fallbackChat(userId, text, result))
     result.reply = reply
     result.usedModel = true
-    return result
+    return captureStableFacts(userId, text, result)
   } catch (error) {
     console.warn('[agent] 模型调用失败，降级规则解析：', (error as Error).message)
-    return fallbackChat(userId, text, result)
+    return captureStableFacts(userId, text, fallbackChat(userId, text, result))
   }
 }
 

@@ -89,6 +89,18 @@ async function request<T>(path: string, init: RequestInit = {}, timeout = 20_000
   }
 }
 
+/** 模型 Key 只在本机加密后随单次请求上送，服务端不落库 */
+async function encryptedLlm(llm?: LlmSettings | null): Promise<Record<string, string> | undefined> {
+  if (!llm?.apiKey) return undefined
+  const key = await getServerPublicKey()
+  const apiKeyEnc = await encryptSecret(key.pem, llm.apiKey)
+  return {
+    baseUrl: llm.baseUrl,
+    model: llm.model || 'deepseek-v4-flash',
+    apiKeyEnc,
+  }
+}
+
 export const api = {
   login: (deviceId: string, name?: string) =>
     request<{ token: string; user: User }>('/auth/login', {
@@ -101,16 +113,7 @@ export const api = {
   health: () => request<{ ok: boolean; service: string }>('/health'),
 
   chat: async (text: string, llm?: LlmSettings | null) => {
-    let encrypted: Record<string, string> | undefined
-    if (llm?.apiKey) {
-      const key = await getServerPublicKey()
-      const apiKeyEnc = await encryptSecret(key.pem, llm.apiKey)
-      encrypted = {
-        baseUrl: llm.baseUrl,
-        model: llm.model || 'deepseek-v4-flash',
-        apiKeyEnc,
-      }
-    }
+    const encrypted = await encryptedLlm(llm)
     return request<{
       reply: string
       messages: Message[]
@@ -123,6 +126,18 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ text, llm: encrypted }) },
       45_000,
     )
+  },
+
+  /** 把长期记忆交给用户自己的模型规划周期规则和待办 */
+  plan: async (llm?: LlmSettings | null) => {
+    const encrypted = await encryptedLlm(llm)
+    if (!encrypted) throw new ApiError('先填写模型 Key', 0)
+    return request<{
+      ok: boolean
+      routines: { title: string; type: string; weekday: number; remindTime: string; advanceDays: number }[]
+      duties: { title: string; type: string; date: string; time: string }[]
+      reason?: string
+    }>('/plan', { method: 'POST', body: JSON.stringify({ llm: encrypted }) }, 60_000)
   },
 
   listModels: async (llm: LlmSettings) => {

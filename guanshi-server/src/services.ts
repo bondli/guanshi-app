@@ -20,6 +20,7 @@ import {
 import type { Duty } from './types'
 import { maskPushToken, sendHuaweiPush } from './huawei'
 import { ensureFestivalDuties } from './holidays'
+import { refreshRoutines } from './routines'
 import { addDays, atLocal, localDate, localTime, now } from './util'
 
 /* ---------------- 推送分发 ---------------- */
@@ -265,6 +266,7 @@ export function handleEvent(userId: string, kind: string, payload: Record<string
 
 let timer: NodeJS.Timeout | null = null
 let festivalSyncedOn = ''
+let routineSyncedOn = ''
 
 /** 每天第一次 tick 时，给所有用户补齐未来一年的节日待办 */
 function ensureFestivalDutiesDaily(): void {
@@ -278,6 +280,22 @@ function ensureFestivalDutiesDaily(): void {
       if (created) console.log(`[festival] ${user.id} 新增 ${created} 条节日待办`)
     } catch (error) {
       console.warn('[festival] 生成节日待办失败', error)
+    }
+  }
+}
+
+/** 每天从长期记忆同步一次周期事项，并补齐下一次待办与提醒 */
+function ensureRoutinesDaily(): void {
+  const today = localDate()
+  if (routineSyncedOn === today) return
+  routineSyncedOn = today
+  const users = db.prepare('SELECT id FROM users').all() as { id: string }[]
+  for (const user of users) {
+    try {
+      const created = refreshRoutines(user.id)
+      if (created) console.log(`[routine] ${user.id} 本次新增 ${created} 条周期待办`)
+    } catch (error) {
+      console.warn('[routine] 同步周期事项失败', error)
     }
   }
 }
@@ -308,6 +326,7 @@ function tick(): void {
   try {
     ensureDailyTimers()
     ensureFestivalDutiesDaily()
+    ensureRoutinesDaily()
     const timers = dueTimers(now())
     for (const item of timers) {
       console.log(`[scheduler] 到期 timer #${item.id} kind=${item.kind} user=${item.user_id}`)

@@ -36,6 +36,8 @@ import {
 import { handleEvent, sendBriefing, sendReview } from './services'
 import { calendarFestivals } from './holidays'
 import { armByTimeLabel } from './reminders'
+import { refreshRoutines } from './routines'
+import { planWithModel } from './planner'
 import { maskPushToken, sendHuaweiPush } from './huawei'
 import { localDate, newId } from './util'
 import type { DutyStatus } from './types'
@@ -127,6 +129,21 @@ router.get(
 )
 
 /* ---------------- 待办 ---------------- */
+
+/** 用用户自己的模型把长期记忆规划成周期规则和待办，Key 只在本次请求内使用 */
+router.post(
+  '/plan',
+  auth,
+  wrap(async (req, res) => {
+    const llm = readLlmConfig(req.body?.llm)
+    if (!llm) {
+      res.status(400).json({ error: '缺少模型配置，请先在设置里填写模型 Key' })
+      return
+    }
+    const result = await planWithModel(req.userId, llm)
+    res.json(result)
+  }),
+)
 
 router.get(
   '/duties',
@@ -393,6 +410,7 @@ router.post(
       return
     }
     const memory = addMemory(req.userId, String(req.body?.kind || '事实'), text)
+    refreshRoutines(req.userId)
     res.status(201).json({ memory })
   }),
 )
