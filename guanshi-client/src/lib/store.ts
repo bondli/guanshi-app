@@ -125,7 +125,6 @@ interface AppState {
   addCollection: (input: Partial<Collection> & { title: string }) => Promise<Collection | null>
   reviewCollection: (id: string) => Promise<void>
   removeCollection: (id: string) => Promise<void>
-  addMemory: (kind: string, text: string) => Promise<void>
   forgetMemory: (id: string) => Promise<void>
   planFromMemories: (force?: boolean) => Promise<void>
   handleShare: (payload: SharePayload) => Promise<void>
@@ -663,18 +662,6 @@ export const useApp = create<AppState>()((set, get) => ({
       await api.deleteCollection(id)
     } catch {
       // 本地已删除
-    }
-  },
-
-  addMemory: async (kind, text) => {
-    try {
-      const result = await api.addMemory(kind, text)
-      set({ memories: [result.memory, ...get().memories] })
-      void get().planFromMemories(true)
-    } catch {
-      set({
-        memories: [{ id: uid('m'), kind, text, createdAt: Date.now() }, ...get().memories],
-      })
     }
   },
 

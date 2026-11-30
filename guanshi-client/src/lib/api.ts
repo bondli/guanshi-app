@@ -179,9 +179,6 @@ export const api = {
 
   deleteCollection: (id: string) => request<{ ok: boolean }>(`/collections/${id}`, { method: 'DELETE' }),
 
-  addMemory: (kind: string, text: string) =>
-    request<{ memory: Memory }>('/memories', { method: 'POST', body: JSON.stringify({ kind, text }) }),
-
   deleteMemory: (id: string) => request<{ ok: boolean }>(`/memories/${id}`, { method: 'DELETE' }),
 
   events: (events: { uid: string; kind: string; payload: Record<string, unknown> }[]) =>

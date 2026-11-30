@@ -349,15 +349,6 @@ function MemoriesPage() {
   const p = usePalette()
   const memories = useApp((s) => s.memories)
   const forgetMemory = useApp((s) => s.forgetMemory)
-  const addMemoryAction = useApp((s) => s.addMemory)
-  const [text, setText] = useState('')
-
-  const submit = async () => {
-    const value = text.trim()
-    if (!value) return
-    await addMemoryAction('事实', value)
-    setText('')
-  }
 
   return (
     <>
@@ -389,12 +380,6 @@ function MemoriesPage() {
       <Muted style={{ marginTop: 10 }}>
         记忆只在需要时被检索，不会整段塞进模型。删除后不影响已创建的待办。
       </Muted>
-
-      <SectionTitle>补一条记忆</SectionTitle>
-      <FormInput value={text} onChangeText={setText} placeholder="比如：孩子周三要带跳绳" />
-      <Button variant="outline" style={{ marginTop: 10 }} onPress={() => void submit()}>
-        记住这条
-      </Button>
     </>
   )
 }

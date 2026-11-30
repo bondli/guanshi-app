@@ -4,7 +4,6 @@ import type { LlmConfig } from './agent'
 import { decryptSecret, keyFingerprint, publicKeyPem } from './crypto'
 import {
   addMessage,
-  addMemory,
   clearDutyTimers,
   clearMessages,
   createCollection,
@@ -34,7 +33,6 @@ import {
 import { handleEvent, sendBriefing, sendReview } from './services'
 import { calendarFestivals } from './holidays'
 import { armByTimeLabel } from './reminders'
-import { refreshRoutines } from './routines'
 import { planWithModel } from './planner'
 import { maskPushToken, sendHuaweiPush } from './huawei'
 import { localDate, newId } from './util'
@@ -394,21 +392,6 @@ router.get(
   auth,
   wrap((req, res) => {
     res.json({ memories: listMemories(req.userId) })
-  }),
-)
-
-router.post(
-  '/memories',
-  auth,
-  wrap((req, res) => {
-    const text = String(req.body?.text || '').trim()
-    if (!text) {
-      res.status(400).json({ error: '内容不能为空' })
-      return
-    }
-    const memory = addMemory(req.userId, String(req.body?.kind || '事实'), text)
-    refreshRoutines(req.userId)
-    res.status(201).json({ memory })
   }),
 )
 
