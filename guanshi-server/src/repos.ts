@@ -429,6 +429,11 @@ export function saveEvent(userId: string, eventUid: string, kind: string, payloa
   return info.changes > 0
 }
 
+/** 接口里已经即时处理过的事件要标记完成，否则下一轮 tick 会再处理一次 */
+export function markEventDone(userId: string, eventUid: string): void {
+  db.prepare('UPDATE events SET status = ? WHERE user_id = ? AND event_uid = ?').run('done', userId, eventUid)
+}
+
 /* ---------------- 推送 ---------------- */
 
 export function addOutbox(

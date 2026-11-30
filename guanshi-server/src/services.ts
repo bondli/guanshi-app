@@ -231,13 +231,22 @@ export function handleEvent(userId: string, kind: string, payload: Record<string
     return
   }
   const today = localDate()
+  const date = extracted.date || today
+  // 同一条短信/通知可能被重复上报，已有同名同日期待办就不再生成，也不再推送
+  const duplicate = listDuties(userId).some(
+    (duty) => duty.title === extracted.title && duty.date === date && duty.status !== 'dropped',
+  )
+  if (duplicate) {
+    console.log(`[event] user=${userId} kind=${kind} 已有相同待办「${extracted.title}」，跳过`)
+    return
+  }
   const duty = createDuty(userId, {
     title: extracted.title,
     type: extracted.type,
     source: kind === 'sms' ? '短信' : kind === 'notification' ? '通知' : '其他',
     status: 'pending',
     confidence: extracted.confidence,
-    date: extracted.date || today,
+    date,
     timeLabel: extracted.timeLabel,
     quote: extracted.quote,
     origin: `${kind === 'sms' ? '短信' : '通知'} · ${localTime()} · 待确认`,

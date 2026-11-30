@@ -63,10 +63,12 @@ export function greeting(): string {
   return '晚上好'
 }
 
-export type Bucket = '今天' | '明天' | '本周' | '以后'
+export type Bucket = '今天' | '明天' | '本周' | '以后' | '昨天' | '更早'
 
 export function bucketOf(date: string, today = todayISO()): Bucket {
-  if (date <= today) return '今天'
+  if (date === today) return '今天'
+  if (date === addDaysISO(-1)) return '昨天'
+  if (date < today) return '更早'
   if (date === addDaysISO(1)) return '明天'
   if (date <= addDaysISO(7)) return '本周'
   return '以后'

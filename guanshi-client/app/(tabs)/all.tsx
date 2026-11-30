@@ -12,7 +12,7 @@ import { usePalette } from '@/src/theme/tokens'
 import { Card, Chip, ChipRow, Empty, IconButton, PageHeader, Screen, Seg } from '@/src/ui'
 
 const TYPES = ['全部', '快递', '约定', '生日', '节日', '习惯', '学校', '收藏', '行程', '家庭']
-const BUCKETS: Bucket[] = ['今天', '明天', '本周', '以后']
+const BUCKETS: Bucket[] = ['今天', '明天', '本周', '以后', '昨天', '更早']
 
 export default function AllScreen() {
   const p = usePalette()
@@ -43,7 +43,10 @@ export default function AllScreen() {
 
   const groups = BUCKETS.map((bucket) => ({
     bucket,
-    list: filtered.filter((d) => bucketOf(d.date) === bucket),
+    // 更早里的已办不再显示；如果只剩已办，这个分组会因为没有内容自动隐藏
+    list: filtered.filter(
+      (d) => bucketOf(d.date) === bucket && (bucket !== '更早' || d.status !== 'done'),
+    ),
   })).filter((group) => group.list.length)
 
   const calendarCells = useMemo(() => {

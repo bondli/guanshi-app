@@ -22,6 +22,7 @@ import {
   listMemories,
   listMessages,
   listPushTokens,
+  markEventDone,
   markMessagesRead,
   registerPushToken,
   removePushToken,
@@ -426,6 +427,8 @@ router.post(
       if (!saveEvent(req.userId, uid, kind, payload)) continue
       accepted += 1
       handleEvent(req.userId, kind, payload)
+      // 已经同步处理完，标记掉，避免 30 秒后的 tick 再处理一遍
+      markEventDone(req.userId, uid)
     }
     res.json({ accepted })
   }),
