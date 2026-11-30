@@ -128,7 +128,7 @@ cd guanshi-client && npm run typecheck
 | POST | `/api/chat` | 助手对话（可携带加密的模型配置） |
 | GET/POST | `/api/collections` | 收藏列表 / 新建 |
 | PATCH/DELETE | `/api/collections/:id` | 更新 / 删除 |
-| GET/POST | `/api/memories`、`/api/family` | 记忆与家人 |
+| GET/POST | `/api/memories` | 长期记忆 |
 | PATCH | `/api/me/settings` | 晨报、复盘、免打扰、提醒风格 |
 | POST | `/api/push/test` | `kind=briefing/review` 触发晨报或复盘；`kind=huawei` 直接发一条华为推送测试 |
 

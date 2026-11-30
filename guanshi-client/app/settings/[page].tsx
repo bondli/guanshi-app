@@ -44,7 +44,6 @@ import {
 
 const TITLES: Record<string, string> = {
   notify: '提醒与节奏',
-  family: '家人与关系',
   memories: '长期记忆',
   model: '云端模型',
   voice: '语音听写',
@@ -84,7 +83,6 @@ export default function SettingsPage() {
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         >
           {page === 'notify' ? <NotifyPage /> : null}
-          {page === 'family' ? <FamilyPage /> : null}
           {page === 'memories' ? <MemoriesPage /> : null}
           {page === 'model' ? <ModelPage /> : null}
           {page === 'voice' ? <VoicePage /> : null}
@@ -344,74 +342,6 @@ function TimeRow({
         </View>
       ) : null}
     </View>
-  )
-}
-
-function FamilyPage() {
-  const p = usePalette()
-  const family = useApp((s) => s.family)
-  const forgetFamily = useApp((s) => s.forgetFamily)
-  const confirm = useApp((s) => s.confirm)
-
-  const remove = async (person: (typeof family)[number]) => {
-    const ok = await confirm({
-      title: '删除家人',
-      message: `删除后「${person.name}」的生日与偏好不再显示。`,
-      confirmText: '删除',
-      tone: 'danger',
-    })
-    if (ok) await forgetFamily(person.id)
-  }
-
-  return (
-    <>
-      <SectionTitle>家人</SectionTitle>
-      <ListCard>
-        {family.map((person, index) => (
-          <View
-            key={person.id}
-            style={{
-              flexDirection: 'row', alignItems: 'center', gap: 12,
-              paddingHorizontal: 14, paddingVertical: 12,
-              borderBottomWidth: index === family.length - 1 ? 0 : StyleSheet.hairlineWidth,
-              borderBottomColor: p.border,
-            }}
-          >
-            <View
-              style={{
-                width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: p.brandSoft,
-              }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: p.brand }}>{person.name.slice(0, 1)}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: '500', color: p.fg }}>
-                {person.name} · {person.relation}
-              </Text>
-              <Text style={{ marginTop: 2, fontSize: 10.5, color: p.muted }}>
-                生日 {person.birthday} · {person.note}
-              </Text>
-            </View>
-            <Badge tone="brand">生日提醒</Badge>
-            <Pressable
-              onPress={() => void remove(person)}
-              hitSlop={8}
-              accessibilityLabel={`删除${person.name}`}
-            >
-              <X size={15} color={p.muted2} />
-            </Pressable>
-          </View>
-        ))}
-      </ListCard>
-      {!family.length ? <Empty title="还没有家人信息" desc="对助手说「我妈生日 12 月 3 日」就能加上。" /> : null}
-      <Muted style={{ marginTop: 12 }}>
-        生日会自动生成周期待办，提前 7 天与当天各提醒一次。你也可以直接对助手说一句来添加家人。
-      </Muted>
-      <Button variant="outline" style={{ marginTop: 14 }} onPress={() => router.push('/chat')}>
-        去对助手说一句
-      </Button>
-    </>
   )
 }
 

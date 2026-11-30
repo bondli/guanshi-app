@@ -1,4 +1,4 @@
-import type { Bootstrap, Collection, Duty, Family, Memory, Message } from './types'
+import type { Bootstrap, Collection, Duty, Memory, Message } from './types'
 
 function iso(offset = 0): string {
   const d = new Date()
@@ -56,7 +56,7 @@ export function seedBootstrap(): Bootstrap {
     duty('d5', '周回顾：本周收藏 5 条', '收藏', '周期', 'open', iso(3), '周日 21:00', 2100,
       '收藏汇总 · 抖音 3 条、微信 2 条', '5 条收藏均未打开。', '每周日晚批量回顾，不即时打扰'),
     duty('d6', '妈妈生日', '生日', '手动', 'open', iso(7), '12 月 3 日', 1200,
-      '手动录入 · 家人与关系', '妈妈 · 老说肩膀疼，喜欢实用礼物。', '提前 7 天与当天各提醒一次'),
+      '长期记忆 · 家人信息', '妈妈 · 老说肩膀疼，喜欢实用礼物。', '提前 7 天与当天各提醒一次'),
     duty('d7', '元旦 · 给爸妈准备礼物', '节日', '周期', 'open', iso(36), '1 月 1 日', 1200,
       '节日日历 · 元旦', '元旦，提前 14 天进入最佳准备窗口。', '提前 14 天提醒准备，提前 3 天再提醒'),
     duty('cd1', '去淘宝挑按摩仪', '约定', '对话', 'open', iso(1), '明天 10:00', 1000,
@@ -112,12 +112,6 @@ export function seedBootstrap(): Bootstrap {
     { id: 'm4', kind: '收藏', text: '本周收藏 5 条：按摩仪测评、儿童咳嗽清单、杭州周末去处…', createdAt: now - 4000 },
   ]
 
-  const family: Family[] = [
-    { id: 'f1', name: '妈妈', relation: '母亲', birthday: '12 月 3 日', note: '老说肩膀疼 · 喜欢实用礼物' },
-    { id: 'f2', name: '老婆', relation: '配偶', birthday: '4 月 15 日', note: '不喜欢惊喜，喜欢一起挑' },
-    { id: 'f3', name: '孩子', relation: '儿子', birthday: '9 月 8 日', note: '三年级 · 周三要带跳绳' },
-  ]
-
   return {
     user: {
       id: 'local', deviceId: 'local', name: '本机用户', plan: '高级版', timezone: 'Asia/Shanghai',
@@ -132,7 +126,6 @@ export function seedBootstrap(): Bootstrap {
     messages,
     collections,
     memories,
-    family,
     unread: 1,
     today: `${today} ${weekday(today)}`,
     festivals: [],

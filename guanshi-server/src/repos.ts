@@ -1,6 +1,6 @@
 import { db } from './db'
 import { seedUser } from './seed'
-import type { Collection, Duty, DutyStatus, Family, Memory, Message, Routine, User } from './types'
+import type { Collection, Duty, DutyStatus, Memory, Message, Routine, User } from './types'
 import { addDays, localDate, localTime, newId, now, parseJson } from './util'
 
 type Row = Record<string, any>
@@ -363,24 +363,6 @@ export function addMemory(userId: string, kind: string, text: string): Memory {
 
 export function deleteMemory(userId: string, id: string): void {
   db.prepare('DELETE FROM memories WHERE user_id = ? AND id = ?').run(userId, id)
-}
-
-/* ---------------- 家人 ---------------- */
-
-export function listFamily(userId: string): Family[] {
-  const rows = db.prepare('SELECT * FROM family WHERE user_id = ?').all(userId) as Row[]
-  return rows.map((row) => ({
-    id: row.id,
-    userId: row.user_id,
-    name: row.name,
-    relation: row.relation,
-    birthday: row.birthday,
-    note: row.note,
-  }))
-}
-
-export function deleteFamily(userId: string, id: string): void {
-  db.prepare('DELETE FROM family WHERE user_id = ? AND id = ?').run(userId, id)
 }
 
 /* ---------------- 周期事项 ---------------- */

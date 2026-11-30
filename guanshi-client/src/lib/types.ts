@@ -57,14 +57,6 @@ export interface Memory {
   createdAt: number
 }
 
-export interface Family {
-  id: string
-  name: string
-  relation: string
-  birthday: string
-  note: string
-}
-
 export interface User {
   id: string
   deviceId: string
@@ -103,7 +95,6 @@ export interface Bootstrap {
   messages: Message[]
   collections: Collection[]
   memories: Memory[]
-  family: Family[]
   unread: number
   today: string
   festivals?: Festival[]

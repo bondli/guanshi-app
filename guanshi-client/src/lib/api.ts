@@ -5,7 +5,6 @@ import type {
   Collection,
   Duty,
   DutyStatus,
-  Family,
   Memory,
   Message,
   User,
@@ -184,10 +183,6 @@ export const api = {
     request<{ memory: Memory }>('/memories', { method: 'POST', body: JSON.stringify({ kind, text }) }),
 
   deleteMemory: (id: string) => request<{ ok: boolean }>(`/memories/${id}`, { method: 'DELETE' }),
-
-  family: () => request<{ family: Family[] }>('/family'),
-
-  deleteFamily: (id: string) => request<{ ok: boolean }>(`/family/${id}`, { method: 'DELETE' }),
 
   events: (events: { uid: string; kind: string; payload: Record<string, unknown> }[]) =>
     request<{ accepted: number; clues?: { id: string; title: string; date: string }[] }>('/events', {

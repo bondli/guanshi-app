@@ -68,7 +68,7 @@ export function seedUser(userId: string): void {
     {
       title: '妈妈生日', type: '生日', source: '手动', status: 'open',
       date: addDays(today, 7), time: '12:00', timeLabel: `${addDays(today, 7).slice(5, 7)} 月 ${addDays(today, 7).slice(8)} 日`, sort: 1200,
-      origin: '手动录入 · 家人与关系', quote: '妈妈 · 生日 · 老说肩膀疼，喜欢实用礼物。',
+      origin: '长期记忆 · 家人信息', quote: '妈妈 · 生日 · 老说肩膀疼，喜欢实用礼物。',
       rule: '提前 7 天与当天各提醒一次，附礼物建议',
     },
     {
@@ -194,18 +194,6 @@ export function seedUser(userId: string): void {
   ]
   memories.forEach(([kind, text], index) => {
     insertMemory.run(newId('m'), userId, kind, text, stamp - index * 60000)
-  })
-
-  const insertFamily = db.prepare(
-    'INSERT INTO family (id,user_id,name,relation,birthday,note) VALUES (?,?,?,?,?,?)',
-  )
-  const family: [string, string, string, string][] = [
-    ['妈妈', '母亲', '12 月 3 日', '老说肩膀疼 · 喜欢实用礼物'],
-    ['老婆', '配偶', '4 月 15 日', '不喜欢惊喜，喜欢一起挑'],
-    ['孩子', '儿子', '9 月 8 日', '三年级 · 周三要带跳绳'],
-  ]
-  family.forEach(([name, relation, birthday, note]) => {
-    insertFamily.run(newId('f'), userId, name, relation, birthday, note)
   })
 
   // 为待确认的快递生成一条待发消息之外的提醒定时器

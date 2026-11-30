@@ -19,7 +19,6 @@ import type {
   Bootstrap,
   Collection,
   Duty,
-  Family,
   Festival,
   Memory,
   Message,
@@ -90,7 +89,6 @@ interface AppState {
   messages: Message[]
   collections: Collection[]
   memories: Memory[]
-  family: Family[]
   festivals: Festival[]
   unread: number
   settings: Settings
@@ -129,7 +127,6 @@ interface AppState {
   removeCollection: (id: string) => Promise<void>
   addMemory: (kind: string, text: string) => Promise<void>
   forgetMemory: (id: string) => Promise<void>
-  forgetFamily: (id: string) => Promise<void>
   planFromMemories: (force?: boolean) => Promise<void>
   handleShare: (payload: SharePayload) => Promise<void>
   ingestDeviceData: () => Promise<void>
@@ -179,7 +176,6 @@ function cacheOf(state: AppState): string {
     messages: state.messages,
     collections: state.collections,
     memories: state.memories,
-    family: state.family,
     unread: state.unread,
   })
 }
@@ -246,7 +242,6 @@ export const useApp = create<AppState>()((set, get) => ({
   messages: [],
   collections: [],
   memories: [],
-  family: [],
   festivals: [],
   unread: 0,
   settings: defaultSettings,
@@ -289,7 +284,6 @@ export const useApp = create<AppState>()((set, get) => ({
       messages: fallback.messages,
       collections: fallback.collections,
       memories: fallback.memories,
-      family: fallback.family,
       festivals: fallback.festivals || [],
       unread: fallback.unread,
       hydrated: true,
@@ -328,7 +322,6 @@ export const useApp = create<AppState>()((set, get) => ({
         messages: data.messages,
         collections: data.collections,
         memories: data.memories,
-        family: data.family,
         festivals: data.festivals || [],
         unread: data.unread,
       })
@@ -368,7 +361,6 @@ export const useApp = create<AppState>()((set, get) => ({
         messages: data.messages,
         collections: data.collections,
         memories: data.memories,
-        family: data.family,
         festivals: data.festivals || [],
         unread: data.unread,
       })
@@ -690,15 +682,6 @@ export const useApp = create<AppState>()((set, get) => ({
     set({ memories: get().memories.filter((m) => m.id !== id) })
     try {
       await api.deleteMemory(id)
-    } catch {
-      // 本地已删除
-    }
-  },
-
-  forgetFamily: async (id) => {
-    set({ family: get().family.filter((person) => person.id !== id) })
-    try {
-      await api.deleteFamily(id)
     } catch {
       // 本地已删除
     }

@@ -15,7 +15,6 @@ import {
   Sparkles,
   Sun,
   User,
-  Users,
 } from 'lucide-react-native'
 import { api } from '@/src/lib/api'
 import {
@@ -180,13 +179,6 @@ export default function MeScreen() {
 
         <SectionTitle>记忆</SectionTitle>
         <ListCard>
-          <Row
-            icon={<Users size={16} color={p.muted} />}
-            title="家人与关系"
-            desc="生日与偏好，自动生成周期提醒"
-            right={<ChevronRight size={15} color={p.muted2} />}
-            onPress={() => go('family')}
-          />
           <Row
             icon={<Brain size={16} color={p.muted} />}
             title="长期记忆"

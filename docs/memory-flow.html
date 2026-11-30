@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管事 · 长期记忆流程图</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #f4f2ee;
+      --color-ink:    #18181b;
+      --color-muted:  #61616b;
+      --color-accent: #c9522a;
+      --color-link:   #2e5aa8;
+      --font-sans:    'Geist', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+      --font-serif:   'Instrument Serif', 'Noto Serif SC', 'Songti SC', serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1000px; display: block; }
+
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · 管事 / 长期记忆</p>
+    <h1>长期记忆如何变成待办与提醒</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 800" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="memory-flow-title memory-flow-desc">
+        <title id="memory-flow-title">管事长期记忆从写入到提醒的完整流程</title>
+        <desc id="memory-flow-desc">对话和手动信息进入长期记忆，由客户端触发的模型规划或正则兜底生成周期规则、待办和定时器，再由调度器通过华为推送提醒用户。</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#61616b"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c9522a"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f4f2ee"/>
+
+        <!-- 连线先画，压在节点下面 -->
+        <line x1="296" y1="108" x2="400" y2="108" stroke="#61616b" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="504" y1="144" x2="504" y2="232" stroke="#c9522a" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <path d="M424 144 L424 188 Q424 196 416 196 L72 196 Q64 196 64 204 L64 424 Q64 432 72 432 L112 432" fill="none" stroke="#61616b" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <path d="M368 272 L232 272 Q224 272 224 280 L224 392" fill="none" stroke="#61616b" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="568" y1="312" x2="568" y2="392" stroke="#61616b" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="336" y1="432" x2="472" y2="432" stroke="#61616b" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="600" y1="472" x2="600" y2="536" stroke="#61616b" stroke-width="1" marker-end="url(#arrow)"/>
+        <line x1="712" y1="572" x2="760" y2="572" stroke="#2e5aa8" stroke-width="1" marker-end="url(#arrow-link)"/>
+        <line x1="848" y1="608" x2="848" y2="664" stroke="#2e5aa8" stroke-width="1" marker-end="url(#arrow-link)"/>
+
+        <!-- 箭头标签：不透明底，和线保持 6–12px 间距 -->
+        <rect x="516" y="170" width="48" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="540" y="182" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">规划</text>
+
+        <rect x="76" y="264" width="120" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="136" y="276" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">无模型兜底</text>
+
+        <rect x="276" y="248" width="48" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="300" y="260" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">每周</text>
+
+        <rect x="580" y="340" width="72" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="616" y="352" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">一次性</text>
+
+        <rect x="380" y="410" width="48" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="404" y="422" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">生成</text>
+
+        <rect x="540" y="492" width="48" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="564" y="504" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">到点</text>
+
+        <rect x="860" y="624" width="48" height="16" rx="2" fill="#f4f2ee"/>
+        <text x="884" y="636" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">点击</text>
+
+        <!-- 记忆来源 -->
+        <rect x="96" y="72" width="200" height="72" rx="6" fill="#f4f2ee"/>
+        <rect x="96" y="72" width="200" height="72" rx="6" fill="rgba(97,97,107,0.10)" stroke="#71717a" stroke-width="1"/>
+        <rect x="104" y="78" width="32" height="12" rx="2" fill="transparent" stroke="rgba(97,97,107,0.40)" stroke-width="0.8"/>
+        <text x="120" y="87" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">INPUT</text>
+        <text x="196" y="108" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">记忆来源</text>
+        <text x="196" y="126" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">chat · manual · seed</text>
+
+        <!-- 长期记忆：唯一焦点 -->
+        <rect x="400" y="72" width="208" height="72" rx="6" fill="#f4f2ee"/>
+        <rect x="400" y="72" width="208" height="72" rx="6" fill="rgba(201,82,42,0.08)" stroke="#c9522a" stroke-width="1.2"/>
+        <rect x="408" y="78" width="32" height="12" rx="2" fill="transparent" stroke="rgba(97,97,107,0.40)" stroke-width="0.8"/>
+        <text x="424" y="87" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">STORE</text>
+        <text x="504" y="108" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">长期记忆</text>
+        <text x="504" y="126" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">memories · sqlite</text>
+
+        <!-- 规划器 -->
+        <rect x="368" y="232" width="272" height="80" rx="6" fill="#f4f2ee"/>
+        <rect x="368" y="232" width="272" height="80" rx="6" fill="#ffffff" stroke="#18181b" stroke-width="1"/>
+        <rect x="376" y="238" width="32" height="12" rx="2" fill="transparent" stroke="rgba(24,24,27,0.30)" stroke-width="0.8"/>
+        <text x="392" y="247" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">PLAN</text>
+        <text x="504" y="272" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">规划器 · 模型优先</text>
+        <text x="504" y="292" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">POST /api/plan · deepseek</text>
+
+        <!-- 周期规则 -->
+        <rect x="112" y="392" width="224" height="80" rx="6" fill="#f4f2ee"/>
+        <rect x="112" y="392" width="224" height="80" rx="6" fill="rgba(24,24,27,0.05)" stroke="#61616b" stroke-width="1"/>
+        <rect x="120" y="398" width="32" height="12" rx="2" fill="transparent" stroke="rgba(97,97,107,0.40)" stroke-width="0.8"/>
+        <text x="136" y="407" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">RULE</text>
+        <text x="224" y="432" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">周期规则</text>
+        <text x="224" y="452" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">routines · weekly</text>
+
+        <!-- 待办与定时器 -->
+        <rect x="472" y="392" width="256" height="80" rx="6" fill="#f4f2ee"/>
+        <rect x="472" y="392" width="256" height="80" rx="6" fill="rgba(24,24,27,0.05)" stroke="#61616b" stroke-width="1"/>
+        <rect x="480" y="398" width="32" height="12" rx="2" fill="transparent" stroke="rgba(97,97,107,0.40)" stroke-width="0.8"/>
+        <text x="496" y="407" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">TASK</text>
+        <text x="600" y="432" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">待办 + 定时器</text>
+        <text x="600" y="452" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">duties · timers</text>
+
+        <!-- 调度器 -->
+        <rect x="488" y="536" width="224" height="72" rx="6" fill="#f4f2ee"/>
+        <rect x="488" y="536" width="224" height="72" rx="6" fill="#ffffff" stroke="#18181b" stroke-width="1"/>
+        <rect x="496" y="542" width="32" height="12" rx="2" fill="transparent" stroke="rgba(24,24,27,0.30)" stroke-width="0.8"/>
+        <text x="512" y="551" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">CRON</text>
+        <text x="600" y="572" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">30 秒调度器</text>
+        <text x="600" y="590" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">tick · dueTimers</text>
+
+        <!-- 华为推送 -->
+        <rect x="760" y="536" width="176" height="72" rx="6" fill="#f4f2ee"/>
+        <rect x="760" y="536" width="176" height="72" rx="6" fill="rgba(24,24,27,0.03)" stroke="rgba(24,24,27,0.30)" stroke-width="1"/>
+        <rect x="768" y="542" width="32" height="12" rx="2" fill="transparent" stroke="rgba(97,97,107,0.40)" stroke-width="0.8"/>
+        <text x="784" y="551" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">PUSH</text>
+        <text x="848" y="572" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">华为 Push Kit</text>
+        <text x="848" y="590" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">messages:send</text>
+
+        <!-- 点通知回助手 -->
+        <rect x="760" y="664" width="176" height="64" rx="20" fill="#f4f2ee"/>
+        <rect x="760" y="664" width="176" height="64" rx="20" fill="rgba(97,97,107,0.10)" stroke="#71717a" stroke-width="1"/>
+        <rect x="768" y="670" width="32" height="12" rx="2" fill="transparent" stroke="rgba(97,97,107,0.40)" stroke-width="0.8"/>
+        <text x="784" y="679" fill="#61616b" font-size="7" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle" letter-spacing="0.08em">END</text>
+        <text x="848" y="700" fill="#18181b" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" text-anchor="middle">点通知回助手</text>
+        <text x="848" y="718" fill="#61616b" font-size="9" font-family="'Geist Mono',ui-monospace,monospace" text-anchor="middle">messageId → /chat</text>
+
+        <!-- 图例 -->
+        <line x1="48" y1="756" x2="952" y2="756" stroke="rgba(24,24,27,0.10)" stroke-width="0.8"/>
+        <text x="48" y="778" fill="#61616b" font-size="8" font-family="'Geist Mono',ui-monospace,monospace" letter-spacing="0.14em">LEGEND</text>
+        <line x1="140" y1="774" x2="180" y2="774" stroke="#61616b" stroke-width="1"/>
+        <text x="188" y="778" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">常规流程</text>
+        <line x1="420" y1="774" x2="460" y2="774" stroke="#61616b" stroke-width="1" stroke-dasharray="5,4"/>
+        <text x="468" y="778" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">无模型兜底</text>
+        <line x1="680" y1="774" x2="720" y2="774" stroke="#2e5aa8" stroke-width="1"/>
+        <text x="728" y="778" fill="#61616b" font-size="12" font-weight="500" font-family="'Geist','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif">外部调用 / API</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

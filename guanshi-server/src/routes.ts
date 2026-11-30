@@ -11,7 +11,6 @@ import {
   createDuty,
   deleteCollection,
   deleteDuty,
-  deleteFamily,
   deleteMemory,
   ensureUser,
   getDuty,
@@ -19,7 +18,6 @@ import {
   getUser,
   listCollections,
   listDuties,
-  listFamily,
   listMemories,
   listMessages,
   listPushTokens,
@@ -120,7 +118,6 @@ router.get(
       messages: listMessages(req.userId),
       collections: listCollections(req.userId),
       memories: listMemories(req.userId),
-      family: listFamily(req.userId),
       unread: unreadCount(req.userId),
       today: localDate(),
       festivals: calendarFestivals(),
@@ -420,23 +417,6 @@ router.delete(
   auth,
   wrap((req, res) => {
     deleteMemory(req.userId, req.params.id)
-    res.json({ ok: true })
-  }),
-)
-
-router.get(
-  '/family',
-  auth,
-  wrap((req, res) => {
-    res.json({ family: listFamily(req.userId) })
-  }),
-)
-
-router.delete(
-  '/family/:id',
-  auth,
-  wrap((req, res) => {
-    deleteFamily(req.userId, req.params.id)
     res.json({ ok: true })
   }),
 )

@@ -57,15 +57,6 @@ export interface Memory {
   createdAt: number
 }
 
-export interface Family {
-  id: string
-  userId: string
-  name: string
-  relation: string
-  birthday: string
-  note: string
-}
-
 /** 从长期记忆里识别出的周期事项，用来生成每周待办与提醒 */
 export interface Routine {
   id: string
