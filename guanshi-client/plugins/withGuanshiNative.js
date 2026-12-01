@@ -274,6 +274,13 @@ function patchHuaweiPush(config) {
         (match) => `${match}\n    implementation("com.huawei.hms:push:${HMS_PUSH_VERSION}")`,
       )
     }
+    // 桌面角标需要直接调用 ShortcutBadger（Expo 的 0 值只取消了通知，不清数字）
+    if (!source.includes('me.leolin:ShortcutBadger')) {
+      source = source.replace(
+        /dependencies\s*\{/,
+        (match) => `${match}\n    implementation("me.leolin:ShortcutBadger:1.1.22@aar")`,
+      )
+    }
     // agcp 插件必须在 agconnect-services.json 存在时才应用，否则构建直接失败
     if (
       fs.existsSync(agconnectSource(cfg.modRequest.projectRoot)) &&

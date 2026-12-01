@@ -109,6 +109,7 @@ export function isShareSupported(): boolean {
 interface PushNative {
   getToken(): Promise<string>
   deleteToken(): Promise<boolean>
+  setBadge(count: number): Promise<boolean>
 }
 
 /** 拿不到（模拟器没 HMS Core、没放 agconnect-services.json）时返回 null，静默跳过 */
@@ -129,6 +130,17 @@ export async function getHuaweiPushToken(): Promise<string | null> {
   } catch (error) {
     console.warn('[push] 获取华为 token 失败', error)
     return null
+  }
+}
+
+/** 直接设置桌面角标，0 表示清除；不支持的桌面返回 false */
+export async function setPushBadge(count: number): Promise<boolean> {
+  const module = mod<PushNative>('GuanshiPush')
+  if (!module?.setBadge) return false
+  try {
+    return await module.setBadge(Math.max(0, count))
+  } catch {
+    return false
   }
 }
 

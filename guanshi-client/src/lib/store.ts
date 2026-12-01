@@ -13,6 +13,7 @@ import {
   pickImage,
   readSmsSince,
   recognizeImage,
+  setPushBadge,
   smsLastSeen,
 } from './native'
 import { seedBootstrap } from './seed'
@@ -216,11 +217,14 @@ let reportedPushToken = ''
 
 /** 把桌面角标同步成未读数；传 0 会顺带清掉通知栏里的旧通知，角标随之消失 */
 async function syncBadge(count: number): Promise<void> {
+  const value = Math.max(0, count)
   try {
-    await Notifications.setBadgeCountAsync(Math.max(0, count))
+    await Notifications.setBadgeCountAsync(value)
   } catch {
     // 部分桌面不支持数字角标
   }
+  // Expo 在 Android 上把 0 处理成「取消通知」，不会清华为桌面的数字角标，这里再显式清一次
+  await setPushBadge(value)
 }
 
 /** 上报华为推送 token；模拟器没有 HMS Core 时拿不到，静默跳过 */

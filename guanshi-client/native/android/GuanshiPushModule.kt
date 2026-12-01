@@ -6,6 +6,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.huawei.agconnect.config.AGConnectServicesConfig
 import com.huawei.hms.aaid.HmsInstanceId
+import me.leolin.shortcutbadger.ShortcutBadger
 
 /**
  * 华为 Push Kit：取推送 token 交给 JS 上报给服务端，杀进程后也能收到晨报。
@@ -30,6 +31,19 @@ class GuanshiPushModule(private val context: ReactApplicationContext) :
         promise.resolve(token ?: "")
       } catch (error: Exception) {
         promise.reject("push_token_failed", error.message, error)
+      }
+    }.start()
+  }
+
+  /** 直接设置桌面角标，0 表示清除；部分桌面不支持时会 reject */
+  @ReactMethod
+  fun setBadge(count: Int, promise: Promise) {
+    Thread {
+      try {
+        ShortcutBadger.applyCountOrThrow(context.applicationContext, count.coerceAtLeast(0))
+        promise.resolve(true)
+      } catch (error: Exception) {
+        promise.reject("badge_failed", error.message, error)
       }
     }.start()
   }
