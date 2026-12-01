@@ -103,6 +103,11 @@ function buildPayload(pushToken: string, message: HuaweiMessage): Record<string,
     title: message.title,
     body: message.body,
     importance: 'NORMAL',
+    // 华为桌面图标角标：每来一条通知数字 +1，点开/清掉通知后由系统递减
+    badge: {
+      add_num: 1,
+      class: `${APP_PACKAGE}.MainActivity`,
+    },
   }
   const click = message.click ?? 'message'
   if (click === 'message') {
