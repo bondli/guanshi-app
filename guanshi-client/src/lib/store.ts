@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as Notifications from 'expo-notifications'
 import * as SecureStore from 'expo-secure-store'
 import { create } from 'zustand'
 import { ApiError, DEFAULT_API_BASE, api, getApiBase, setApiBase, setToken } from './api'
@@ -213,6 +214,15 @@ function extractUrl(text: string): string {
 
 let reportedPushToken = ''
 
+/** 把桌面角标同步成未读数；传 0 会顺带清掉通知栏里的旧通知，角标随之消失 */
+async function syncBadge(count: number): Promise<void> {
+  try {
+    await Notifications.setBadgeCountAsync(Math.max(0, count))
+  } catch {
+    // 部分桌面不支持数字角标
+  }
+}
+
 /** 上报华为推送 token；模拟器没有 HMS Core 时拿不到，静默跳过 */
 async function reportPushToken(): Promise<void> {
   const token = await getHuaweiPushToken()
@@ -324,6 +334,7 @@ export const useApp = create<AppState>()((set, get) => ({
         festivals: data.festivals || [],
         unread: data.unread,
       })
+      void syncBadge(data.unread)
       void reportPushToken()
       void get().ingestDeviceData()
       void get().planFromMemories()
@@ -363,6 +374,7 @@ export const useApp = create<AppState>()((set, get) => ({
         festivals: data.festivals || [],
         unread: data.unread,
       })
+      void syncBadge(data.unread)
     } catch {
       set({ online: false })
     } finally {
@@ -418,9 +430,12 @@ export const useApp = create<AppState>()((set, get) => ({
   },
 
   markRead: () => {
-    if (!get().unread) return
-    set({ unread: 0, messages: get().messages.map((m) => ({ ...m, read: 1 })) })
-    if (get().online) void api.markRead().catch(() => undefined)
+    if (get().unread) {
+      set({ unread: 0, messages: get().messages.map((m) => ({ ...m, read: 1 })) })
+      if (get().online) void api.markRead().catch(() => undefined)
+    }
+    // 不管有没有未读都清一次，测试推送或已划掉的通知也能把角标归零
+    void syncBadge(0)
   },
 
   toggleDuty: async (id) => {
