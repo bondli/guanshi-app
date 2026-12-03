@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { router } from 'expo-router'
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react-native'
 import Svg, { Circle } from 'react-native-svg'
@@ -86,6 +86,20 @@ export default function AllScreen() {
     })
   }
 
+  // 日历左右滑动切换月份；只拦截明显的横向手势，避免影响上下滚动和点日期
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dx <= -40) moveMonth(1)
+          else if (gesture.dx >= 40) moveMonth(-1)
+        },
+      }),
+    [],
+  )
+
   return (
     <Screen>
       <PageHeader
@@ -166,6 +180,7 @@ export default function AllScreen() {
         ) : (
           <>
             <Card padded={false} style={{ padding: 12 }}>
+              <View {...pan.panHandlers}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, paddingBottom: 10 }}>
                 <Pressable onPress={() => moveMonth(-1)} hitSlop={8} style={{ padding: 4 }}>
                   <ChevronLeft size={18} color={p.muted} />
@@ -204,7 +219,8 @@ export default function AllScreen() {
                         width: `${100 / 7}%`,
                         height: 54,
                         alignItems: 'center',
-                        justifyContent: 'center',
+                        justifyContent: 'flex-start',
+                        paddingTop: 2,
                       }}
                     >
                       <View
@@ -244,24 +260,35 @@ export default function AllScreen() {
                           backgroundColor: count ? (selectedDay ? p.brand : p.brand2) : 'transparent',
                         }}
                       />
-                      {festival ? (
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            marginTop: 1,
-                            fontSize: 8.5,
-                            lineHeight: 10,
-                            maxWidth: '100%',
-                            color: offMark === '休' ? p.brand : p.muted2,
-                            fontWeight: offMark === '休' ? '600' : '400',
-                          }}
-                        >
-                          {festival.name}
-                        </Text>
-                      ) : null}
+                      {/* 固定高度的文字区：有没有节日文字都占位，保证各列日期数字垂直对齐 */}
+                      <View
+                        style={{
+                          height: 12,
+                          marginTop: 1,
+                          alignItems: 'center',
+                          justifyContent: 'flex-start',
+                          maxWidth: '100%',
+                        }}
+                      >
+                        {festival ? (
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              fontSize: 8.5,
+                              lineHeight: 10,
+                              maxWidth: '100%',
+                              color: offMark === '休' ? p.brand : p.muted2,
+                              fontWeight: offMark === '休' ? '600' : '400',
+                            }}
+                          >
+                            {festival.name}
+                          </Text>
+                        ) : null}
+                      </View>
                     </Pressable>
                   )
                 })}
+              </View>
               </View>
             </Card>
 

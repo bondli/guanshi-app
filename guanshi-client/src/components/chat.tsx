@@ -702,22 +702,48 @@ export function Composer({
   sending: boolean
 }) {
   const p = usePalette()
+  const disabled = sending || !value.trim()
   return (
-    <View style={{ backgroundColor: p.bg }}>
+    <View
+      style={{
+        paddingHorizontal: 18,
+        paddingTop: 10,
+        paddingBottom: 10,
+        backgroundColor: p.bg,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: p.border,
+      }}
+    >
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 6,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
+          gap: 7,
           backgroundColor: p.surface,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: p.border,
+          borderWidth: 1,
+          borderColor: p.border,
+          borderRadius: 18,
+          paddingLeft: 8,
+          paddingRight: 7,
+          paddingVertical: 7,
         }}
       >
-        <Pressable onPress={onMic} hitSlop={6} style={{ padding: 6 }}>
-          <Mic size={20} color={p.brand} />
+        <Pressable
+          onPress={onMic}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="语音输入"
+          style={({ pressed }) => ({
+            width: 30,
+            height: 30,
+            borderRadius: 15,
+            backgroundColor: p.brandSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.65 : 1,
+          })}
+        >
+          <Mic size={15} color={p.brand} strokeWidth={2} />
         </Pressable>
         <TextInput
           value={value}
@@ -726,35 +752,46 @@ export function Composer({
           placeholderTextColor={p.muted2}
           style={{
             flex: 1,
-            backgroundColor: p.surface2,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: p.border,
-            borderRadius: 12,
-            paddingHorizontal: 12,
-            paddingVertical: 9,
             fontSize: 13,
             color: p.fg,
+            paddingVertical: 4,
+            maxHeight: 76,
           }}
           onSubmitEditing={onSend}
           returnKeyType="send"
+          blurOnSubmit={false}
         />
-        <Pressable onPress={onCamera} hitSlop={6} style={{ padding: 6 }}>
-          <Camera size={20} color={p.muted} />
+        <Pressable
+          onPress={onCamera}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="发截图"
+          style={({ pressed }) => ({
+            width: 28,
+            height: 30,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.65 : 1,
+          })}
+        >
+          <Camera size={17} color={p.muted} />
         </Pressable>
         <Pressable
           onPress={onSend}
-          disabled={sending || !value.trim()}
-          style={{
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel="发送"
+          style={({ pressed }) => ({
             width: 34,
             height: 34,
-            borderRadius: 10,
+            borderRadius: 17,
             backgroundColor: p.brand,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: sending || !value.trim() ? 0.45 : 1,
-          }}
+            opacity: disabled ? 0.45 : pressed ? 0.65 : 1,
+          })}
         >
-          <Send size={15} color={p.onBrand} />
+          <Send size={14} color={p.onBrand} strokeWidth={2.2} />
         </Pressable>
       </View>
     </View>
