@@ -13,7 +13,7 @@ import { router } from 'expo-router'
 import { Bell, CalendarCheck, Camera, Check, ChevronRight, Clock, Cloud, Mic, Plus } from 'lucide-react-native'
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { DutyList } from '@/src/components/DutyRow'
-import { addDaysISO, dateLabel, todayISO, weekdayCN } from '@/src/lib/format'
+import { addDaysISO, dateLabel, reminderText, todayISO, weekdayCN } from '@/src/lib/format'
 import { useApp } from '@/src/lib/store'
 import type { Duty } from '@/src/lib/types'
 import { usePalette } from '@/src/theme/tokens'
@@ -271,7 +271,7 @@ export default function TodayScreen() {
                 </View>
                 <Text style={{ marginTop: 9, fontSize: 14, fontWeight: '600', color: p.fg }}>{duty.title}</Text>
                 <Text style={{ marginTop: 5, fontSize: 11, lineHeight: 17, color: p.muted }}>
-                  {duty.timeLabel} · {duty.origin}
+                  {reminderText(duty.date, duty.timeLabel)} · {duty.origin}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                   <Button variant="outline" size="sm" style={{ flex: 1 }} onPress={() => openDuty(duty)}>
@@ -335,7 +335,7 @@ export default function TodayScreen() {
                   {duty.title}
                 </Text>
                 <Text style={{ marginTop: 2, fontSize: 10.5, color: p.muted }}>
-                  {duty.timeLabel} · {duty.type} · 来源 {duty.source}
+                  {reminderText(duty.date, duty.timeLabel)} · {duty.type} · 来源 {duty.source}
                 </Text>
               </View>
               <ChevronRight size={15} color={p.muted2} />

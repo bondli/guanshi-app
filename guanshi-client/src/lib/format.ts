@@ -78,6 +78,38 @@ export function isToday(date: string): boolean {
   return date === todayISO()
 }
 
+function dayDiff(date: string, base: string): number {
+  const [y1, m1, d1] = date.split('-').map(Number)
+  const [y2, m2, d2] = base.split('-').map(Number)
+  return Math.round((Date.UTC(y1, m1 - 1, d1) - Date.UTC(y2, m2 - 1, d2)) / 86_400_000)
+}
+
+/** 相对日期：今天 / 明天 / 后天 / 昨天 / 前天，更远用周几或具体日期 */
+export function relativeDateLabel(date: string, today = todayISO()): string {
+  const diff = dayDiff(date, today)
+  if (diff === 0) return '今天'
+  if (diff === 1) return '明天'
+  if (diff === 2) return '后天'
+  if (diff === -1) return '昨天'
+  if (diff === -2) return '前天'
+  if (diff > 2 && diff <= 7) return weekdayCN(date)
+  return dateLabel(date)
+}
+
+/**
+ * 待办提醒时间的展示文案。库里存的 timeLabel 可能写着「后天 6:30」，
+ * 隔天就过期了，所以展示时按 duty.date 相对今天重新算日期部分。
+ */
+export function reminderText(date: string, timeLabel: string): string {
+  const rest = timeLabel
+    .replace(/^(今天|明天|后天|前天|昨天|今晚|明晚)\s*/, '')
+    .replace(/^(周[一二三四五六日天]|星期[一二三四五六日天])\s*/, '')
+    .replace(/^\d{1,2}\s*月\s*\d{1,2}\s*日\s*/, '')
+    .trim()
+  const day = relativeDateLabel(date)
+  return rest ? `${day} ${rest}` : day
+}
+
 export function sortDuties(list: Duty[]): Duty[] {
   return [...list].sort((a, b) => (a.date === b.date ? a.sort - b.sort : a.date.localeCompare(b.date)))
 }

@@ -36,7 +36,7 @@ import {
 } from '@/src/lib/native'
 import { useApp } from '@/src/lib/store'
 import type { Duty, Message } from '@/src/lib/types'
-import { chatStamp } from '@/src/lib/format'
+import { chatStamp, reminderText } from '@/src/lib/format'
 import { usePalette } from '@/src/theme/tokens'
 import { Badge, Button } from '@/src/ui'
 
@@ -84,7 +84,7 @@ export function MessageBubble({
   return (
     <View style={{ marginBottom: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 5, marginLeft: 2 }}>
-        <Text style={{ fontSize: 10.5, color: p.muted }}>管事</Text>
+        <Text style={{ fontSize: 10.5, color: p.muted }}>AI管事</Text>
         <Text style={{ fontSize: 9.5, color: p.muted2 }}>{chatStamp(message.createdAt)}</Text>
       </View>
       <View
@@ -156,7 +156,7 @@ function DutyInline({
         <Badge tone={done ? 'ok' : 'brand'}>{done ? '已完成' : '待办'}</Badge>
       </View>
       <Text style={{ marginTop: 4, fontSize: 10.5, color: p.muted, lineHeight: 16 }}>
-        {duty.timeLabel} · 来源 {duty.source}
+        {reminderText(duty.date, duty.timeLabel)} · 来源 {duty.source}
         {'\n'}
         {duty.rule}
       </Text>
@@ -223,7 +223,7 @@ function BriefingCard({
               </Pressable>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: p.fg }} numberOfLines={1}>{duty.title}</Text>
-                <Text style={{ fontSize: 10, color: p.muted, marginTop: 1 }}>{duty.timeLabel} · {duty.type}</Text>
+                <Text style={{ fontSize: 10, color: p.muted, marginTop: 1 }}>{reminderText(duty.date, duty.timeLabel)} · {duty.type}</Text>
               </View>
             </View>
           ))
@@ -305,7 +305,7 @@ export function TypingBubble() {
   const p = usePalette()
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontSize: 10.5, color: p.muted, marginBottom: 5, marginLeft: 2 }}>管事</Text>
+      <Text style={{ fontSize: 10.5, color: p.muted, marginBottom: 5, marginLeft: 2 }}>AI管事</Text>
       <View
         style={{
           alignSelf: 'flex-start',

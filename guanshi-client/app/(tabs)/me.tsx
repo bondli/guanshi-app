@@ -236,7 +236,7 @@ export default function MeScreen() {
         </ListCard>
 
         <Text style={{ marginTop: 18, textAlign: 'center', fontSize: 10.5, color: p.muted2 }}>
-          管事 v{appVersion} · 你的事，我来管
+          AI管事 v{appVersion} · 你的事，我来管
         </Text>
       </ScrollView>
     </Screen>

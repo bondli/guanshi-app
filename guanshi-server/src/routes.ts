@@ -510,7 +510,7 @@ router.post(
         res.status(400).json({ error: '这台设备还没上报华为推送 token' })
         return
       }
-      const title = String(req.body?.title || '管事推送测试')
+      const title = String(req.body?.title || 'AI管事推送测试')
       const body = String(req.body?.body || '能看到这条通知，说明华为推送通道已打通。')
       // test=true 走华为测试消息，豁免资讯营销类每日 2 条的频控
       const test = req.body?.test === true

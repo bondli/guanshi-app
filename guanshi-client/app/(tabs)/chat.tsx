@@ -139,7 +139,7 @@ export default function ChatScreen() {
       >
         <BrandMark />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: p.fg }}>管事</Text>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: p.fg }}>AI管事</Text>
           <Text style={{ marginTop: 1, fontSize: 10.5, color: p.muted }} numberOfLines={1}>
             记得亲朋的生日，也记得每周五下班赶车回家
           </Text>

@@ -2,6 +2,7 @@ import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Check, ChevronRight } from 'lucide-react-native'
 import type { Duty } from '@/src/lib/types'
+import { reminderText } from '@/src/lib/format'
 import { usePalette } from '@/src/theme/tokens'
 
 export function DutyRow({
@@ -58,7 +59,7 @@ export function DutyRow({
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
           <Text style={{ fontSize: 10.5, fontWeight: '600', color: done ? p.muted2 : p.fg }}>
-            {duty.timeLabel}
+            {reminderText(duty.date, duty.timeLabel)}
           </Text>
           <Dot />
           <Text style={{ fontSize: 10.5, color: p.muted }}>{duty.type}</Text>

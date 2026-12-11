@@ -120,10 +120,10 @@ export default function FavScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: p.fg }}>
-              微信、抖音、小红书里「复制链接」，回到管事就会提示收藏
+              微信、抖音、小红书里「复制链接」，回到AI管事就会提示收藏
             </Text>
             <Text style={{ marginTop: 2, fontSize: 10.5, color: p.muted }}>
-              其他 App 也可直接分享给管事，浏览器、图片都行
+              其他 App 也可直接分享给AI管事，浏览器、图片都行
             </Text>
           </View>
           <Button size="sm" variant="outline" onPress={() => setAddOpen(true)}>
@@ -160,7 +160,7 @@ export default function FavScreen() {
           </View>
         ) : (
           <Card style={{ marginTop: 4 }}>
-            <Empty title="这里还没有收藏" desc="微信复制链接后回到管事，或在其他 App 里分享给管事。" />
+            <Empty title="这里还没有收藏" desc="微信复制链接后回到AI管事，或在其他 App 里分享给AI管事。" />
           </Card>
         )}
       </ScrollView>

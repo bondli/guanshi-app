@@ -1,7 +1,7 @@
 import React from 'react'
 import { Pressable, View, type PressableProps } from 'react-native'
 import { Tabs } from 'expo-router'
-import { Bookmark, CalendarCheck, LayoutList, MessageCircle, User } from 'lucide-react-native'
+import { Bookmark, CalendarCheck, LayoutList, MessageCircle, UserRound } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useApp } from '@/src/lib/store'
 import { usePalette } from '@/src/theme/tokens'
@@ -107,7 +107,7 @@ export default function TabsLayout() {
         name="me"
         options={{
           title: '我的',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} strokeWidth={1.8} />,
+          tabBarIcon: ({ color, size }) => <UserRound size={size} color={color} strokeWidth={1.8} />,
         }}
       />
     </Tabs>

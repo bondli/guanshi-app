@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChevronLeft, Clock, Pencil, Trash2 } from 'lucide-react-native'
-import { addDaysISO, dateLabel, todayISO } from '@/src/lib/format'
+import { addDaysISO, dateLabel, reminderText, todayISO } from '@/src/lib/format'
 import { useApp } from '@/src/lib/store'
 import { usePalette } from '@/src/theme/tokens'
 import { Badge, Button, Card, Chip, Empty, FormInput, Screen, Sheet } from '@/src/ui'
@@ -152,7 +152,7 @@ export default function DutyDetailScreen() {
           >
             <Clock size={13} color={p.brand} />
             <Text style={{ fontSize: 12, color: p.muted }}>
-              {duty.timeLabel} · {duty.date}
+              {reminderText(duty.date, duty.timeLabel)} · {duty.date}
             </Text>
             <View style={{ flex: 1 }} />
             <View

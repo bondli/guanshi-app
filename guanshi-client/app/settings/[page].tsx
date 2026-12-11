@@ -728,7 +728,7 @@ function PrivacyPage() {
 
   const exportData = async () => {
     const payload = JSON.stringify({ duties, collections, memories, messages }, null, 2)
-    await Share.share({ title: '管事数据导出', message: payload })
+    await Share.share({ title: 'AI管事数据导出', message: payload })
   }
 
   return (
@@ -782,9 +782,9 @@ function KeepAlivePage() {
   }, [])
 
   const steps = [
-    '关闭电池优化：设置 → 应用 → 管事 → 电池 → 不受限制',
-    '允许自启动：在手机管家的自启动列表里打开管事',
-    '后台加锁：最近任务里给管事加锁，避免被一键清理',
+    '关闭电池优化：设置 → 应用 → AI管事 → 电池 → 不受限制',
+    '允许自启动：在手机管家的自启动列表里打开AI管事',
+    '后台加锁：最近任务里给AI管事加锁，避免被一键清理',
     '通知使用权：保持开启，才能持续从通知里发现事项',
   ]
 

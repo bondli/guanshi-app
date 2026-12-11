@@ -55,7 +55,7 @@ export default function OnboardingScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <BrandMark size={34} />
-            <Text style={{ fontFamily: 'serif', fontSize: 20, fontWeight: '600', color: p.fg }}>管事</Text>
+            <Text style={{ fontFamily: 'serif', fontSize: 20, fontWeight: '600', color: p.fg }}>AI管事</Text>
           </View>
           <Pressable onPress={() => void finish()} hitSlop={10}>
             <Text style={{ fontSize: 12, color: p.muted }}>跳过</Text>
@@ -179,7 +179,7 @@ function StepPush() {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <BrandMark size={26} />
-          <Text style={{ fontSize: 11, fontWeight: '600', color: p.fg }}>管事</Text>
+          <Text style={{ fontSize: 11, fontWeight: '600', color: p.fg }}>AI管事</Text>
           <Text style={{ marginLeft: 'auto', fontSize: 10, color: p.muted }}>刚刚</Text>
         </View>
         <Text style={{ fontSize: 13.5, fontWeight: '600', color: p.fg }}>该去取快递了</Text>

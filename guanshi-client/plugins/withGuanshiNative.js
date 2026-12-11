@@ -164,7 +164,7 @@ function patchManifest(config) {
       application.service.push({
         $: {
           'android:name': serviceName,
-          'android:label': '管事通知读取',
+          'android:label': 'AI管事通知读取',
           'android:permission': 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
           'android:exported': 'true',
         },

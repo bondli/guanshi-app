@@ -39,7 +39,7 @@ try {
   })
   if (Platform.OS === 'android') {
     void Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
-      name: '管事提醒',
+      name: 'AI管事提醒',
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
@@ -53,6 +53,10 @@ function openMessage(messageId?: string): void {
   console.log(`[push] 打开助手 messageId=${messageId ?? '-'}`)
   router.push(messageId ? { pathname: '/chat', params: { messageId } } : '/chat')
 }
+
+/** 启动页暖光直径，以图标中心为圆心 */
+const SPLASH_GLOW = 400
+const SPLASH_ICON = 88
 
 /* ---------------- 剪贴板识别（微信 / 抖音） ---------------- */
 
@@ -209,32 +213,44 @@ function BootSplash({ onFinish }: { onFinish: () => void }) {
         opacity: fade,
       }}
     >
-      <Svg style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '46%' }}>
-        <Defs>
-          <RadialGradient id="splashGlow" cx="50%" cy="52%" rx="42%" ry="46%">
-            <Stop offset="0" stopColor={p.brand} stopOpacity="0.20" />
-            <Stop offset="1" stopColor={p.brand} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#splashGlow)" />
-      </Svg>
-      <Animated.Image
-        source={require('../assets/icon.png')}
-        style={{
-          width: 88,
-          height: 88,
-          borderRadius: 24,
-          shadowColor: '#c9522a',
-          shadowOpacity: 0.45,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 16 },
-          elevation: 8,
-          opacity: pop,
-          transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
-        }}
-      />
+      {/* 暖光以图标为圆心，不再固定贴在屏幕顶部 */}
+      <View style={{ width: SPLASH_ICON, height: SPLASH_ICON }}>
+        <Svg
+          pointerEvents="none"
+          width={SPLASH_GLOW}
+          height={SPLASH_GLOW}
+          style={{
+            position: 'absolute',
+            left: (SPLASH_ICON - SPLASH_GLOW) / 2,
+            top: (SPLASH_ICON - SPLASH_GLOW) / 2,
+          }}
+        >
+          <Defs>
+            <RadialGradient id="splashGlow" cx="50%" cy="50%" rx="42%" ry="46%">
+              <Stop offset="0" stopColor={p.brand} stopOpacity="0.20" />
+              <Stop offset="1" stopColor={p.brand} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#splashGlow)" />
+        </Svg>
+        <Animated.Image
+          source={require('../assets/icon.png')}
+          style={{
+            width: SPLASH_ICON,
+            height: SPLASH_ICON,
+            borderRadius: 24,
+            shadowColor: '#c9522a',
+            shadowOpacity: 0.45,
+            shadowRadius: 20,
+            shadowOffset: { width: 0, height: 16 },
+            elevation: 8,
+            opacity: pop,
+            transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
+          }}
+        />
+      </View>
       <Text style={{ marginTop: 14, fontFamily: 'serif', fontSize: 26, fontWeight: '600', color: p.fg }}>
-        管事
+         AI管事
       </Text>
       <Text style={{ marginTop: 4, fontSize: 11.5, color: p.muted }}>你的事，我来管</Text>
       <Text
@@ -353,7 +369,7 @@ export default function RootLayout() {
       }
       const ok = await state.confirm({
         title: `发现${SOURCE_LABEL[article.source] || '一个链接'}`,
-        message: '要收进管事的收藏吗？之后可以在收藏里回看。',
+        message: '要收进AI管事的收藏吗？之后可以在收藏里回看。',
         confirmText: '收进收藏',
         cancelText: '忽略',
       })
